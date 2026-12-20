@@ -1,0 +1,103 @@
+name: Build and verify
+
+on:
+  push:
+    paths:
+      - 'Android/**'
+      - 'Windows/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths:
+      - 'Android/**'
+      - 'Windows/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test Android and Windows planners
+        run: python -B tests/smoke.py
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK tools
+        run: |
+          sdkmanager --licenses < <(yes) >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+
+      - name: Build debug APK from source
+        working-directory: Android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=Android/app/build/outputs/apk/debug/app-debug.apk
+          tools="${ANDROID_HOME}/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" | tee apk-badging.txt
+          python - <<'PY'
+          import re
+          import zipfile
+          from pathlib import Path
+
+          gradle = Path('Android/app/build.gradle').read_text()
+          info = Path('apk-badging.txt').read_text()
+          version = re.search(r"versionName\s+['\"]([^'\"]+)['\"]", gradle).group(1)
+          code = re.search(r'\bversionCode\s+(\d+)', gradle).group(1)
+          assert "package: name='app.phigrosautoplay.android'" in info, info
+          assert f"versionName='{version}'" in info, info
+          assert f"versionCode='{code}'" in info, info
+          assert "sdkVersion:'29'" in info, info
+          native = next(line for line in info.splitlines() if line.startswith('native-code:'))
+          assert "'arm64-v8a'" in native and "'x86_64'" in native, native
+          assert "'armeabi-v7a'" not in native and "'x86'" not in native, native
+          with zipfile.ZipFile('Android/app/build/outputs/apk/debug/app-debug.apk') as z:
+              assert z.testzip() is None
+              assert 'AndroidManifest.xml' in z.namelist()
+              assert 'assets/chaquopy/app.imy' in z.namelist()
+              assert not any(name.lower().endswith('/ic_study_rotate.png') for name in z.namelist())
+              assert any(name.lower().endswith('/ic_study_rotate.xml') for name in z.namelist())
+          print(f'Verified Android {version} (versionCode {code}), minSdk 29, dual 64-bit ABIs.')
+          PY
+          sha256sum "$apk" | tee apk-sha256.txt
+
+      - name: Upload verified debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: phigros-autoplay-android-debug
+          path: |
+            Android/app/build/outputs/apk/debug/app-debug.apk
+            apk-badging.txt
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
