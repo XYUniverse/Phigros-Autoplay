@@ -1,0 +1,8 @@
+﻿第一次运行请先安装 Python 3.10+（含 Tcl/Tk）和 ADB。
+从 https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4 下载 scrcpy-server-v3.3.4，放在本目录。
+在程序目录打开命令提示符，运行：
+
+py -3 -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+
+之后双击「运行.bat」。完整操作请看 README.md。
