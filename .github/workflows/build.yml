@@ -125,3 +125,68 @@ jobs:
             apk-sha256.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Build unsigned release APK
+        working-directory: Android
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify unsigned release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=Android/app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="${ANDROID_HOME}/build-tools/35.0.0"
+          "$tools/zipalign" -c 4 "$apk"
+          "$tools/aapt" dump badging "$apk" | tee release-badging.txt
+          python - <<'PY'
+          import struct
+          import zipfile
+          from pathlib import Path
+
+          apk = Path('Android/app/build/outputs/apk/release/app-release-unsigned.apk')
+          debug = Path('apk-badging.txt').read_text().splitlines()
+          release = Path('release-badging.txt').read_text().splitlines()
+          for prefix in ('package:', 'sdkVersion:', 'targetSdkVersion:', 'native-code:'):
+              assert next(x for x in debug if x.startswith(prefix)) == next(x for x in release if x.startswith(prefix)), prefix
+          assert not any(x.startswith('application-debuggable') for x in release)
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+              assert 'assets/chaquopy/app.imy' in z.namelist()
+              assert any(x.endswith('/ic_study_rotate.xml') for x in z.namelist())
+              assert not any(x.endswith('/ic_study_rotate.png') for x in z.namelist())
+              assert not any(x.upper().startswith('META-INF/') and x.upper().endswith(('.RSA', '.DSA', '.EC', '.SF')) for x in z.namelist())
+              with apk.open('rb') as stream:
+                  stream.seek(z.start_dir - 16)
+                  assert stream.read(16) != b'APK Sig Block 42'
+          print('Unsigned, non-debuggable release APK verified; ready for offline signing.')
+          PY
+          sha256sum "$apk" | tee release-sha256.txt
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: phigros-autoplay-android-unsigned-release
+          path: |
+            Android/app/build/outputs/apk/release/app-release-unsigned.apk
+            release-badging.txt
+            release-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare Android APK signing utility
+        run: |
+          mkdir -p signing-tool
+          tools="${ANDROID_HOME}/build-tools/35.0.0"
+          cp "$tools/lib/apksigner.jar" signing-tool/
+          cp LICENSES/Apache-2.0.txt signing-tool/LICENSE.txt
+          if [[ -f "$tools/NOTICE.txt" ]]; then cp "$tools/NOTICE.txt" signing-tool/NOTICE.txt; fi
+          printf '%s\n' 'Android SDK Build-Tools 35.0.0 apksigner (Android Open Source Project, Apache-2.0).' 'Source: https://android.googlesource.com/platform/tools/apksig' > signing-tool/README.txt
+          sha256sum signing-tool/apksigner.jar > signing-tool/sha256.txt
+
+      - name: Upload signing utility for offline signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apksigner-tool
+          path: signing-tool/
+          if-no-files-found: error
+          retention-days: 1
