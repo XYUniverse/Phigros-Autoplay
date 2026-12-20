@@ -138,8 +138,12 @@ jobs:
           tools="${ANDROID_HOME}/build-tools/35.0.0"
           "$tools/zipalign" -c 4 "$apk"
           "$tools/aapt" dump badging "$apk" | tee release-badging.txt
+          "$tools/aapt2" dump resources "$apk" > release-resources.txt
+          grep -A 5 -B 1 "drawable/ic_study_rotate" release-resources.txt || true
           python - <<'PY'
-          import struct
+          import os
+          import re
+          import subprocess
           import zipfile
           from pathlib import Path
 
@@ -152,7 +156,18 @@ jobs:
           with zipfile.ZipFile(apk) as z:
               assert z.testzip() is None
               assert 'assets/chaquopy/app.imy' in z.namelist()
-              assert any(x.endswith('/ic_study_rotate.xml') for x in z.namelist())
+              # AAPT2 may rename resource paths during release optimization.
+              table = Path('release-resources.txt').read_text()
+              match = re.search(r'(?m)^\s*resource\s+0x[0-9a-fA-F]+\s+[^\n]*drawable/ic_study_rotate\b[^\n]*\n((?:(?!\s*resource\s+0x)[^\n]*\n)*)', table)
+              assert match, 'Rotation resource not found in compiled resource table'
+              entry = re.search(r'\bres/[^\s)]+\.xml\b', match.group(1))
+              assert entry, match.group(0)
+              resource_path = entry.group(0)
+              assert resource_path in z.namelist(), resource_path
+              aapt2 = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0/aapt2'
+              tree = subprocess.check_output([str(aapt2), 'dump', 'xmltree', '--file', resource_path, str(apk)], text=True)
+              assert re.search(r'\bE:\s*vector\b', tree), tree
+              print(f'Compiled rotation icon verified as vector XML ({resource_path}).')
               assert not any(x.endswith('/ic_study_rotate.png') for x in z.namelist())
               assert not any(x.upper().startswith('META-INF/') and x.upper().endswith(('.RSA', '.DSA', '.EC', '.SF')) for x in z.namelist())
               with apk.open('rb') as stream:
