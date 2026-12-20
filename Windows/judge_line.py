@@ -117,12 +117,16 @@ class JudgeLine:
     def opacity(self, t: float) -> float:
         for e in self.disappear_events:
             if e.start_time <= t <= e.end_time:
+                if e.start_time == e.end_time:
+                    return e.end
                 return e.start + (e.end - e.start) * (t - e.start_time) / (e.end_time - e.start_time)
         return 1.
 
     def pos(self, t: float) -> tuple[float, float]:
         for e in self.move_events:
             if e.start_time <= t <= e.end_time:
+                if e.start_time == e.end_time:
+                    return e.end * 1280, 720 - e.end2 * 720
                 return ((e.start + (e.end - e.start) * (t - e.start_time) / (e.end_time - e.start_time)) * 1280,
                         720 - (e.start2 + (e.end2 - e.start2) * (t - e.start_time) / (
                                 e.end_time - e.start_time)) * 720)
@@ -131,6 +135,8 @@ class JudgeLine:
     def angle(self, t: float) -> float:
         for e in self.rotate_events:
             if e.start_time <= t <= e.end_time:
+                if e.start_time == e.end_time:
+                    return e.end
                 return e.start + (e.end - e.start) * (t - e.start_time) / (e.end_time - e.start_time)
         return 0.
 

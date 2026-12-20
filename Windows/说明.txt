@@ -1,8 +1,7 @@
-﻿第一次运行请先安装 Python 3.10+（含 Tcl/Tk）和 ADB。
-从 https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4 下载 scrcpy-server-v3.3.4，放在本目录。
-在程序目录打开命令提示符，运行：
+﻿第一次使用请先安装带 Tcl/Tk 的 Python 3.10 或更新版本，以及 Android Platform Tools。
+确保命令提示符能运行 py -3 或 python，并把包含 adb.exe 的目录加入 PATH。
 
-py -3 -m venv venv
-venv\Scripts\python.exe -m pip install -r requirements.txt
+从 scrcpy 官方发布页 https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4 下载 scrcpy-server-v3.3.4，放入程序目录（不要改名）。
 
-之后双击「运行.bat」。完整操作请看 README.md。
+双击「首次准备.bat」，等待依赖安装和 ADB 检查完成。首次安装依赖需要联网。
+手机连接与授权步骤请看 README.md。准备完成后双击「运行.bat」启动程序。

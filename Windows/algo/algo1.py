@@ -46,22 +46,20 @@ class Pointers:
             nearest_distance = 200
             nearest = None
             for pointer in self.unused.values():
-                if pointer.release_at <= self.now and (distance := distance_of(note['p'], pointer.pos)) < nearest_distance:
-                    nearest = pointer
-                    nearest_distance = distance
+                if pointer.release_at <= self.now:
+                    if (distance := distance_of(note['p'], pointer.pos)) < nearest_distance:
+                        nearest = pointer
+                        nearest_distance = distance
             if nearest is not None:
                 del self.unused[nearest.pid]
                 self.pointers[note['i']] = Pointer(nearest.pid, note['p'], self.now)
                 return nearest.pid, False
-
         if not self.free:
-            # 触点用满时可提前抬起旧黄键，同一毫秒刚演奏的触点和进行中的 Hold/Flick 保持原位。
             reclaimable = (pointer for pointer in self.unused.values() if pointer.timestamp < self.now)
-            oldest = min(reclaimable, key=lambda pointer: pointer.release_at, default=None)
+            oldest = min(reclaimable, key=(lambda pointer: pointer.release_at), default=None)
             if oldest is None:
-                return None
+                return
             self._retire(oldest, min(oldest.release_at, self.now))
-
         pid = min(self.free)
         self.free.remove(pid)
         self.pointers[note['i']] = Pointer(pid, note['p'], self.now)
@@ -92,7 +90,7 @@ class Pointers:
             self.emit(pointer.timestamp + 1, TouchEvent(pointer.pos, TouchAction.UP, pointer.pid))
 
 
-def solve(chart: Chart) -> dict[int, list[TouchEvent]]:
+def solve(chart: Chart, *, assignments=None) -> dict[int, list[TouchEvent]]:
     flick_start = -30
     flick_end = 30
     flick_scale_factor = 100
@@ -111,6 +109,7 @@ def solve(chart: Chart) -> dict[int, list[TouchEvent]]:
         result[milliseconds].append(event)
 
     current_event_id = 0
+    source_notes = []
 
     def flick_pos(px: float, py: float, offset: int) -> tuple[float, float]:
         return px + math.sin(offset * math.pi / 10) * flick_scale_factor * sa, py + math.sin(
@@ -130,6 +129,8 @@ def solve(chart: Chart) -> dict[int, list[TouchEvent]]:
     # 统计frames
     for line in chart.judge_lines:
         for note in line.notes_above + line.notes_below:
+            if assignments is not None:
+                source_notes.append(note)
             ms = round(line.seconds(note.time) * 1000)
             off_x = note.x * 72
             x, y = line.pos(note.time)
@@ -216,6 +217,10 @@ def solve(chart: Chart) -> dict[int, list[TouchEvent]]:
             action = note['a']
             if action in ('tap', 'drag', 'flick_start', 'hold_start'):
                 contact = pointers.acquire(note, reuse=not areas and action in ('drag', 'flick_start'))
+                if assignments is not None:
+                    pointer, new_contact = contact if contact is not None else (None, False)
+                    mode = ('base' if new_contact else 'reuse') if pointer is not None else 'dropped'
+                    assignments[source_notes[note['i']]] = pointer, ms, mode
                 if contact is None:
                     dropped += 1
                     continue

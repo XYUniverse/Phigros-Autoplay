@@ -205,3 +205,20 @@ jobs:
           path: signing-tool/
           if-no-files-found: error
           retention-days: 1
+
+  windows-verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Windows Python dependencies
+        run: python -m pip install -r Windows/requirements.txt
+      - name: Verify Windows planner and catalog
+        run: python -B tests/smoke.py windows
+      - name: Verify Windows application dependencies and module imports
+        run: python -B -c "import sys, tkinter; sys.path.insert(0, 'Windows'); import main, ttkbootstrap; tkinter.Tcl(); print('Windows application imports OK')"

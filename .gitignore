@@ -26,9 +26,13 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+Windows/cache
+Windows/online-charts/
 # Runtime data (including local charts and plans)
 plans/
 cache/
+Windows/cache
+Windows/online-charts/
 *.ans.json
 *.pez
 *.pec

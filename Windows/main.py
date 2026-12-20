@@ -1,4 +1,4 @@
-"""Phigros Autoplay Windows V1.1。"""
+"""Phigros Autoplay Windows。"""
 
 import configparser
 import ctypes
@@ -15,10 +15,13 @@ from tkinter import (
     TclError, filedialog, messagebox, simpledialog, ttk,
 )
 
-from PIL import Image, ImageDraw, ImageTk
-from ttkbootstrap import Style
+from PIL import Image, ImageColor, ImageDraw, ImageTk
 
-from planning import PLANNERS, PLAN_DIR, ROOT, describe_cache, prepare, test_plan
+import appearance
+
+from online_picker import online_picker, run_job
+from planning import PLAN_NAME, PLANNERS, PLAN_DIR, ROOT, VERSION, describe_cache, prepare, read_plan, test_plan
+from study_view import StudyView, load_preview
 from playback import PlaybackOptions, PlaybackSession
 
 CACHE_FILE = ROOT / 'cache'
@@ -31,15 +34,15 @@ def _space_down():
 class App:
     def __init__(self, root):
         self.root = root
-        root.title('Phigros Autoplay · Windows V1.1')
+        appearance.apply_theme(root)
+        appearance.style_window(root)
+        root.title(f'Phigros Autoplay · Windows V{VERSION}')
         root.minsize(460, 330)
         self.icon = PhotoImage(master=root, file=ROOT / 'app_icon.png')
         self.credits_icon = self.icon.subsample(max(1, self.icon.width() // 78))
         root.iconphoto(True, self.credits_icon)
-        dot = Image.new('RGBA', (16, 16))
-        ImageDraw.Draw(dot).ellipse((0, 0, 15, 15), fill=(222, 255, 255, 194),
-                                   outline=(100, 215, 196, 238), width=1)
-        self.marker_icon = ImageTk.PhotoImage(dot, master=root)
+        self.chart_title = ''
+        self.last_plan_name = ''
         self.chart = None
         self.planned = None
         self.planning = False
@@ -51,11 +54,14 @@ class App:
         self.last_toggle = 0.0
         self.results = SimpleQueue()
 
-        self.algorithm = StringVar(root, 'algo2')
+        self.algorithm = StringVar(root, 'smart')
         self.mirror = BooleanVar(root, False)
         self.manual_first = BooleanVar(root, False)
         self.show_name = BooleanVar(root, True)
         self.show_markers = BooleanVar(root, False)
+        self.marker_opacity = IntVar(root, 55)
+        self.marker_radius = IntVar(root, 30)
+        self.study_options = {'chords': True, 'markers': '圈 + 叉', 'speed': 100}
         self.delay_sync = BooleanVar(root, False)
         self.delay = DoubleVar(root, 1.95)
         self._load_settings()
@@ -65,21 +71,28 @@ class App:
         ttk.Label(body, text='Phigros Autoplay', font=('Segoe UI', 19, 'bold')).pack(anchor='w')
         form = ttk.LabelFrame(body, text='谱面规划', padding=12)
         form.pack(fill='x', pady=(12, 10))
-        choices = ttk.Frame(form)
+        choices = ttk.Frame(form, style='Card.TFrame')
         choices.pack(fill='x', pady=(0, 8))
         self.planning_controls = []
         for algorithm, (label, _) in PLANNERS.items():
             item = ttk.Radiobutton(choices, text=label, value=algorithm, variable=self.algorithm,
-                                   command=self._invalidate)
+                                   command=self._invalidate, style='Card.TRadiobutton')
             item.pack(side='left', padx=(0, 14))
             self.planning_controls.append(item)
 
-        select = ttk.Button(form, text='选择谱面 JSON', command=self._choose)
-        select.pack(anchor='w')
-        self.planning_controls.append(select)
-        self.selection = ttk.Label(form, text='尚未选择谱面', wraplength=390)
+        sources = ttk.Frame(form, style='Card.TFrame')
+        sources.pack(fill='x')
+        for label, command in (
+            ('选择本地谱面', self._choose), ('在线选择谱面', self._choose_online),
+            ('打开已规划谱面', lambda: self._manage_plans(self.root, select_plan=True)),
+        ):
+            button = ttk.Button(sources, text=label, command=command)
+            button.pack(side='left', padx=(0, 6))
+            self.planning_controls.append(button)
+        self.selection = ttk.Label(form, text='尚未选择谱面', wraplength=390, style='Card.Accent.TLabel')
         self.selection.pack(anchor='w', pady=(6, 4))
-        mirror = ttk.Checkbutton(form, text='镜像模式', variable=self.mirror, command=self._invalidate)
+        mirror = ttk.Checkbutton(form, text='镜像模式', variable=self.mirror, command=self._invalidate,
+                                 style='Card.TCheckbutton')
         mirror.pack(anchor='w', pady=(2, 8))
         self.planning_controls.append(mirror)
         self.plan_button = ttk.Button(form, text='规划谱面', command=self._prepare)
@@ -87,25 +100,34 @@ class App:
 
         commands = ttk.Frame(body)
         commands.pack(fill='x')
-        self.start_button = ttk.Button(commands, text='开始', command=self._start_chart)
+        self.start_button = ttk.Button(commands, text='开始', command=self._start_chart, style='Main.TButton')
         self.start_button.pack(side='left')
+        self.study_button = ttk.Button(commands, text='查看规划诊断', command=self._study)
+        self.study_button.pack(side='left', padx=(8, 0))
         self.settings_button = ttk.Button(commands, text='设置', command=self._settings)
         self.settings_button.pack(side='right')
         self.status = ttk.Label(body, text='选择谱面后，确认镜像选项，再点击「规划谱面」。',
-                                wraplength=410, justify='left')
+                                wraplength=410, justify='left', style='Muted.TLabel')
         self.status.pack(fill='x', pady=(10, 0))
         root.protocol('WM_DELETE_WINDOW', self._close)
         root.bind_all('<space>', self._space_key)
-        self._refresh_controls()
+        if self.last_plan_name and (PLAN_DIR / self.last_plan_name).is_file():
+            self._use_cached(PLAN_DIR / self.last_plan_name)
+        else:
+            self.last_plan_name = ''
+            self._refresh_controls()
         root.after(16, self._poll)
 
     def _load_settings(self):
-        cfg = configparser.ConfigParser()
+        cfg = configparser.ConfigParser(interpolation=None)
         try:
             cfg.read(CACHE_FILE, encoding='utf-8')
         except (OSError, UnicodeError, configparser.Error):
             return
-        algorithm = cfg.get('cache', 'algo', fallback='algo2')
+        saved = cfg.get('cache', 'last_plan', fallback='')
+        if saved == Path(saved).name and saved.endswith('.ans.json'):
+            self.last_plan_name = saved
+        algorithm = cfg.get('cache', 'algo', fallback='smart')
         if algorithm in PLANNERS:
             self.algorithm.set(algorithm)
         for key, variable in (
@@ -122,9 +144,30 @@ class App:
                 self.delay.set(offset)
         except ValueError:
             pass
+        for key, variable, low, high in (
+            ('marker_opacity', self.marker_opacity, 0, 100),
+            ('marker_radius', self.marker_radius, 5, 50),
+        ):
+            try:
+                variable.set(min(high, max(low, cfg.getint('cache', key, fallback=variable.get()))))
+            except ValueError:
+                continue
+        try:
+            self.study_options['chords'] = cfg.getboolean('cache', 'study_chords', fallback=True)
+        except ValueError:
+            pass
+        try:
+            speed = cfg.getint('cache', 'study_speed', fallback=100)
+            if speed in range(50, 101, 5):
+                self.study_options['speed'] = speed
+        except ValueError:
+            pass
+        markers = cfg.get('cache', 'study_markers', fallback='圈 + 叉')
+        if markers in ('圈 + 叉', '半透明圆点'):
+            self.study_options['markers'] = markers
 
     def _save_settings(self):
-        cfg = configparser.ConfigParser()
+        cfg = configparser.ConfigParser(interpolation=None)
         try:
             offset = self.delay.get()
             if not math.isfinite(offset):
@@ -136,6 +179,10 @@ class App:
             'offset': str(offset), 'algo': self.algorithm.get(),
             'start_manual': str(self.manual_first.get()), 'show_chart': str(self.show_name.get()),
             'show_markers': str(self.show_markers.get()), 'delay_sync': str(self.delay_sync.get()),
+            'marker_opacity': str(self.marker_opacity.get()), 'marker_radius': str(self.marker_radius.get()),
+            'study_chords': str(self.study_options['chords']), 'study_speed': str(self.study_options['speed']),
+            'study_markers': self.study_options['markers'],
+            'last_plan': self.last_plan_name,
         }
         tmp = None
         try:
@@ -155,21 +202,60 @@ class App:
             control.configure(state='disabled' if busy else 'normal')
         self.plan_button.configure(state='normal' if self.chart and not busy else 'disabled')
         self.start_button.configure(state='normal' if self.planned and not busy else 'disabled')
+        self.study_button.configure(state='normal' if self.planned and not busy else 'disabled')
         self.settings_button.configure(state='disabled' if busy else 'normal')
 
     def _invalidate(self):
         self.planned = None
         if self.chart:
             self.status.configure(text='点「规划谱面」应用当前选项。')
+        else:
+            self.selection.configure(text='尚未选择谱面')
+            self.status.configure(text='选择在线或本地谱面，或打开已规划谱面。')
         self._refresh_controls()
 
     def _choose(self):
-        filename = filedialog.askopenfilename(parent=self.root, filetypes=[('谱面 JSON', '*.json')])
+        filename = filedialog.askopenfilename(
+            parent=self.root, filetypes=[('谱面文件', ('*.json', '*.pec', '*.pez', '*.zip')), ('所有文件', '*.*')],
+        )
         if filename:
-            self.chart = Path(filename)
-            self.selection.configure(text=f'已选择 {self.chart.name}')
-            self._invalidate()
-            self.status.configure(text='确认镜像模式后，点「规划谱面」。')
+            self._select_chart(Path(filename))
+
+    def _choose_online(self):
+        online_picker(self._dialog('在线选择谱面'), self._select_chart)
+
+    def _select_chart(self, path):
+        self.chart = path
+        self.chart_title = path.stem
+        self.selection.configure(text=f'已选择 {path.name}')
+        self._invalidate()
+        self.status.configure(text='确认镜像模式后，点「规划谱面」。')
+
+    def _use_cached(self, path):
+        self.chart = None
+        self.planned = path
+        parts = PLAN_NAME.fullmatch(path.name)
+        self.chart_title = parts[1] if parts else path.name.removesuffix('.ans.json')
+        if parts:
+            self.algorithm.set(parts[3])
+            self.mirror.set(parts[4] == 'mirror')
+        self.selection.configure(text=describe_cache(path))
+        self.status.configure(text='已保存的规划已就绪。')
+        if self.last_plan_name != path.name:
+            self.last_plan_name = path.name
+            self._save_settings()
+        self._refresh_controls()
+
+    def _study(self):
+        if not self.planned:
+            return
+        path = self.planned
+        window = self._dialog('规划诊断')
+        status = ttk.Label(window, text='正在读取规划…', padding=15, wraplength=420, style='Muted.TLabel')
+        status.pack(fill='both', expand=True)
+        run_job(window, lambda: load_preview(path),
+                lambda preview: StudyView(window, preview, status, self.study_options, self._save_settings),
+                lambda exc: status.configure(text=f'无法查看规划诊断。{exc}'))
 
     def _prepare(self):
         if self.planning or self.session or not self.chart:
@@ -207,24 +293,27 @@ class App:
 
     def _open_overlay(self, plan, options):
         window = self.overlay = Toplevel(self.root, padx=12, pady=10)
+        appearance.style_window(window)
         window.title('Phigros Autoplay · ' + ('触控自检' if options.test_count else '控制窗'))
         window.attributes('-topmost', True)
         window.protocol('WM_DELETE_WINDOW', self._stop)
         window.resizable(False, False)
         buttons = ttk.Frame(window)
         buttons.pack(fill='x')
-        self.overlay_start = ttk.Button(buttons, text='开始', state='disabled', command=self._start_playback)
+        self.overlay_start = ttk.Button(buttons, text='开始', state='disabled', command=self._start_playback,
+                                        style='Ready.TButton')
         self.overlay_start.pack(side='left')
-        self.overlay_mode = ttk.Button(buttons, command=self._toggle_manual)
+        self.overlay_mode = ttk.Button(buttons, command=self._toggle_manual, style='Overlay.TButton')
         ttk.Button(buttons, text='关闭', command=self._stop).pack(side='right', padx=(10, 0))
         if self.show_name.get() and not options.test_count:
-            name = self.chart.stem + (' · 镜像' if self.mirror.get() else '')
+            name = self.chart_title + (' · 镜像' if self.mirror.get() else '')
             ttk.Label(window, text=name, wraplength=352).pack(fill='x', pady=(8, 0))
-        self.overlay_status = ttk.Label(window, text='正在连接手机…', wraplength=352)
+        self.overlay_status = ttk.Label(window, text='正在连接手机…', wraplength=352, style='Muted.TLabel')
         self.overlay_status.pack(fill='x', pady=(8, 0))
         self.preview = None
         if options.show_markers:
-            self.preview = Canvas(window, width=352, height=184, background='#15242d',
+            self.marker_icon = self._marker_image()
+            self.preview = Canvas(window, width=352, height=184, background=appearance.MARKER_PREVIEW, autostyle=False,
                                   highlightthickness=0)
             self.preview.pack(pady=(8, 0))
         self.nudge_row = ttk.Frame(window)
@@ -278,7 +367,7 @@ class App:
         scale = min(352 / width, 184 / height)
         left, top = (352 - width * scale) / 2, (184 - height * scale) / 2
         self.preview.create_rectangle(left, top, left + width * scale, top + height * scale,
-                                      outline='#365262')
+                                      outline=appearance.BORDER)
         for x, y in contacts:
             x, y = left + x * scale, top + y * scale
             self.preview.create_image(x, y, image=self.marker_icon)
@@ -290,6 +379,9 @@ class App:
             pass
         else:
             self.planning = False
+            if self.planned:
+                self.last_plan_name = self.planned.name
+                self._save_settings()
             self.status.configure(text=f'规划失败：{error}' if error is not None else
                                   ('镜像谱面已就绪。' if self.mirror.get() else '谱面已就绪。'))
             self._refresh_controls()
@@ -314,7 +406,8 @@ class App:
                 self.overlay_start.configure(state='normal' if value else 'disabled')
             elif event == 'playing':
                 self.is_playing = True
-                self.overlay_start.configure(text='停止', state='normal', command=self.session.halt)
+                self.overlay_start.configure(text='停止', state='normal', command=self.session.halt,
+                                             style='Stop.TButton')
                 if self.session.options.test_count:
                     self.overlay_status.configure(text='自检进行中，请勿触碰手机屏幕。')
                 else:
@@ -323,7 +416,8 @@ class App:
                     self._show_mode(value)
             elif event == 'stopped':
                 self.is_playing = False
-                self.overlay_start.configure(text='开始', state='disabled', command=self._start_playback)
+                self.overlay_start.configure(text='开始', state='disabled', command=self._start_playback,
+                                             style='Ready.TButton')
                 self.overlay_mode.pack_forget()
                 self.nudge_row.pack_forget()
                 self.status.configure(text=value)
@@ -347,12 +441,62 @@ class App:
             return
         self.root.after(16, self._poll)
 
+    def _marker_image(self):
+        radius = max(1, round(self.marker_radius.get() * 0.27))
+        opacity = round(255 * self.marker_opacity.get() / 100)
+        size = radius * 2 + 1
+        dot = Image.new('RGBA', (size, size))
+        rim = max(1, round(radius / 8))
+        draw = ImageDraw.Draw(dot)
+        draw.ellipse((0, 0, size - 1, size - 1), fill=(*ImageColor.getrgb(appearance.SURFACE), opacity))
+        draw.ellipse((rim, rim, size - 1 - rim, size - 1 - rim),
+                     fill=(*ImageColor.getrgb(appearance.TEXT), opacity))
+        return ImageTk.PhotoImage(dot, master=self.root)
+
     def _settings(self):
-        win = self._dialog('设置')
+        win = self._dialog('设置', align_to_parent=True)
         body = ttk.Frame(win, padding=16)
         body.pack(fill='both', expand=True)
-        for label, variable in (('显示谱面名称', self.show_name), ('显示触点', self.show_markers)):
-            ttk.Checkbutton(body, text=label, variable=variable, command=self._save_settings).pack(anchor='w', pady=4)
+        ttk.Checkbutton(body, text='显示谱面名称', variable=self.show_name,
+                        command=self._save_settings).pack(anchor='w', pady=4)
+        markers = ttk.LabelFrame(body, text='触点显示', padding=8)
+        markers.pack(fill='x', pady=4)
+        ttk.Checkbutton(markers, text='显示触点', variable=self.show_markers,
+                        command=lambda: marker_changed(), style='Card.TCheckbutton').grid(row=0, column=0, columnspan=2, sticky='w')
+        preview = Canvas(markers, width=85, height=55, background=appearance.MARKER_PREVIEW, autostyle=False, highlightthickness=0)
+        preview.grid(row=0, column=3, rowspan=3, padx=(8, 0))
+        marker_controls = []
+
+        def marker_changed(save=True):
+            enabled = self.show_markers.get()
+            for control in marker_controls:
+                control.state(['!disabled'] if enabled else ['disabled'])
+            preview.delete('all')
+            preview.create_line(10, 27, 75, 27, fill=appearance.BORDER)
+            if enabled:
+                preview.image = self._marker_image()
+                preview.create_image(42, 27, image=preview.image)
+            if save:
+                self._save_settings()
+
+        def defaults():
+            self.marker_opacity.set(55)
+            self.marker_radius.set(30)
+            marker_changed()
+
+        for row, (title, variable, values) in enumerate((
+            ('触点大小', self.marker_radius, tuple(range(5, 51))),
+            ('触点透明度 %', self.marker_opacity, tuple(range(101))),
+        ), 1):
+            ttk.Label(markers, text=title, style='Card.TLabel').grid(row=row, column=0, sticky='w', padx=(0, 5), pady=2)
+            spin = ttk.Spinbox(markers, width=5, values=values, textvariable=variable,
+                               command=marker_changed, state='readonly')
+            spin.grid(row=row, column=1, sticky='w', pady=2)
+            marker_controls.append(spin)
+        reset = ttk.Button(markers, text='恢复默认值', command=defaults)
+        reset.grid(row=1, column=2, rowspan=2, padx=(6, 0))
+        marker_controls.append(reset)
+        marker_changed(save=False)
         ttk.Label(body, text='初始击打者').pack(anchor='w', pady=(10, 0))
         first = ttk.Frame(body)
         first.pack(fill='x', pady=(4, 8))
@@ -362,7 +506,7 @@ class App:
 
         sync = ttk.LabelFrame(body, text='计时器同步', padding=8)
         sync.pack(fill='x', pady=4)
-        adjustment = ttk.Frame(sync)
+        adjustment = ttk.Frame(sync, style='Card.TFrame')
         offset = ttk.Spinbox(adjustment, textvariable=self.delay, from_=-100, to=100, increment=0.01, width=7)
 
         def switch_sync():
@@ -371,10 +515,10 @@ class App:
 
         for label, delayed in (('手动同步', False), ('延时同步', True)):
             ttk.Radiobutton(sync, text=label, value=delayed, variable=self.delay_sync,
-                            command=switch_sync).pack(side='left', padx=(0, 8))
+                            command=switch_sync, style='Card.TRadiobutton').pack(side='left', padx=(0, 8))
         adjustment.pack(side='left')
         offset.pack(side='left')
-        ttk.Label(adjustment, text='秒').pack(side='left', padx=4)
+        ttk.Label(adjustment, text='秒', style='Card.TLabel').pack(side='left', padx=4)
         switch_sync()
 
         def close():
@@ -387,12 +531,15 @@ class App:
         ttk.Button(body, text='完成', command=close).pack(anchor='e', pady=(10, 0))
         win.protocol('WM_DELETE_WINDOW', close)
 
-    def _dialog(self, title, parent=None):
+    def _dialog(self, title, parent=None, *, align_to_parent=False):
         parent = parent or self.root
         window = Toplevel(parent)
+        appearance.style_window(window)
         window.title(title)
         window.transient(parent)
         window.resizable(False, False)
+        if align_to_parent:
+            window.geometry(f'+{parent.winfo_x()}+{parent.winfo_y()}')
         window.update_idletasks()
         window.grab_set()
         if parent is not self.root:
@@ -402,7 +549,7 @@ class App:
             window.bind('<Destroy>', restore_grab)
         return window
 
-    def _manage_plans(self, parent):
+    def _manage_plans(self, parent, *, select_plan=False):
         try:
             files = sorted((path for path in PLAN_DIR.glob('*.ans.json') if path.is_file()),
                            key=lambda path: path.stat().st_mtime, reverse=True)
@@ -412,18 +559,46 @@ class App:
         if not files:
             messagebox.showinfo('管理规划', '还没有已缓存的谱面规划。', parent=parent)
             return
-        win = self._dialog('管理规划', parent)
+        win = self._dialog('打开已规划谱面' if select_plan else '管理规划', parent)
         body = ttk.Frame(win, padding=12)
         body.pack()
         row = ttk.Frame(body)
         row.pack(fill='both')
-        cache_list = Listbox(row, width=58, height=min(len(files), 12), selectmode='extended')
+        cache_list = Listbox(row, width=58, height=min(len(files), 12),
+                             selectmode='browse' if select_plan else 'extended',
+                             background=appearance.SURFACE, foreground=appearance.TEXT, autostyle=False,
+                             selectbackground=appearance.SELECTED, selectforeground=appearance.ACCENT,
+                             highlightbackground=appearance.BORDER, highlightcolor=appearance.ACCENT)
         cache_list.pack(side='left', fill='both')
         vertical = ttk.Scrollbar(row, orient='vertical', command=cache_list.yview)
         vertical.pack(side='right', fill='y')
         cache_list.configure(yscrollcommand=vertical.set)
         for path in files:
             cache_list.insert('end', describe_cache(path))
+
+        if select_plan:
+            def open_plan(_=None):
+                selection = cache_list.curselection()
+                if not selection or open_button.instate(['disabled']):
+                    return
+                path = files[selection[0]]
+                open_button.state(['disabled'])
+
+                def loaded(_):
+                    win.destroy()
+                    self._use_cached(path)
+
+                def failed(exc):
+                    open_button.state(['!disabled'])
+                    messagebox.showerror('打开已规划谱面', str(exc), parent=win)
+
+                run_job(win, lambda: read_plan(path), loaded, failed)
+
+            open_button = ttk.Button(body, text='打开', command=open_plan)
+            open_button.pack(anchor='e', pady=(8, 0))
+            cache_list.bind('<Double-1>', open_plan)
+            cache_list.bind('<Return>', open_plan)
+            return
 
         def delete():
             selection = cache_list.curselection()
@@ -437,6 +612,9 @@ class App:
                 except OSError as exc:
                     errors.append(str(exc))
                     continue
+                if path.name == self.last_plan_name:
+                    self.last_plan_name = ''
+                    self._save_settings()
                 if path == self.planned:
                     self._invalidate()
                     self.status.configure(text='当前规划已删除。点「规划谱面」可重新生成。')
@@ -463,9 +641,9 @@ class App:
         body = ttk.Frame(win, padding=20)
         body.pack()
         ttk.Label(body, image=self.credits_icon).pack()
-        ttk.Label(body, text='Phigros Autoplay - V1.1', font=('Segoe UI', 15, 'bold')).pack(pady=(8, 12))
+        ttk.Label(body, text=f'Phigros Autoplay - V{VERSION}', font=('Segoe UI', 15, 'bold')).pack(pady=(8, 12))
         ttk.Label(body, text='原作者　昕辰丶\n上游 Phisap　kvarenzn\n项目维护　XYUniverse\nWindows 版协作　ChatGPT',
-                  justify='center').pack()
+                  justify='center', style='Muted.TLabel').pack()
         ttk.Button(body, text='关闭', command=win.destroy).pack(pady=(12, 0))
 
     def _close(self):
@@ -479,6 +657,5 @@ class App:
 
 if __name__ == '__main__':
     root = Tk()
-    Style(theme='flatly')
     App(root)
     root.mainloop()

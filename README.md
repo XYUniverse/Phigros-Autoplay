@@ -9,9 +9,9 @@ Phigros Autoplay 是一款用于音游节奏研究、谱面分析及触控规划
 | 平台 | 版本 | 环境 | 说明 |
 | --- | --- | --- | --- |
 | [Android](Android/README.md) | V1.5.8 | Android 10 及以上（64 位）；Shizuku | 智能规划、在线和本地谱面、诊断预览、倍速与触点显示 |
-| [Windows](Windows/README.md) | V1.1 | Windows、Python 3.10+、ADB、scrcpy-server | 保守/激进规划、镜像模式、触控自检、手动与自动切换 |
+| [Windows](Windows/README.md) | V1.5.8 | Windows、Python 3.10+、ADB、scrcpy-server | 智能规划、在线选谱自动刷新、诊断预览、镜像模式、触控自检 |
 
-两个平台分别维护，功能与规划器版本暂不完全一致。
+两个平台均为 V1.5.8，保留各自的播放实现与界面。
 
 ## Android
 
@@ -27,7 +27,7 @@ Linux/macOS 使用 `./gradlew :app:assembleDebug`。调试 APK 路径为 `Androi
 
 ## Windows
 
-安装 Python（含 Tcl/Tk）及 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，将 ADB 加入 PATH。下载官方 [scrcpy-server v3.3.4](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4)，将文件 `scrcpy-server-v3.3.4` 放入 `Windows/`。在命令提示符运行：
+安装 Python（含 Tcl/Tk）及 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，将 ADB 加入 PATH。下载官方 [scrcpy-server v3.3.4](https://github.com/Genymobile/scrcpy/releases/tag/v3.3.4)，将文件 `scrcpy-server-v3.3.4` 放入 `Windows/`。双击 `首次准备.bat` 自动创建环境和安装依赖，或在命令提示符运行：
 
 ```bat
 cd Windows
@@ -39,7 +39,7 @@ venv\Scripts\python.exe -m pip install -r requirements.txt
 
 ## 离线测试
 
-在仓库根目录执行 `python tests/smoke.py`（Python 3.10+）。测试使用独立生成的四键谱面，覆盖两版规划器、镜像轨迹、Android 诊断和触控自检计划。无需手机或任何游戏文件。此测试不代替完整构建、设备测试和实际判定验证。
+在仓库根目录执行 `python tests/smoke.py`（Python 3.10+）。测试使用独立生成的四键谱面，覆盖两版规划器、镜像轨迹、两版诊断和触控自检计划、Windows 在线目录刷新与缓存回退。无需手机或任何游戏文件。此测试不代替完整构建、设备测试和实际判定验证。
 
 ## 开源协议与致谢
 
@@ -54,4 +54,4 @@ venv\Scripts\python.exe -m pip install -r requirements.txt
 
 ## English
 
-An unofficial Android and Windows tool for rhythm study, touch planning and diagnostics. Android V1.5.8 runs on-device using Shizuku; Windows V1.1 uses ADB and scrcpy-server. The two editions have different feature sets. See the platform READMEs for build and usage instructions. Project modifications are distributed under GPL-3.0-only; upstream notices and separate third-party licenses are preserved. Do not represent automated scores as manually achieved scores.
+An unofficial Android and Windows tool for rhythm study, touch planning and diagnostics. Android V1.5.8 runs on-device using Shizuku; Windows V1.5.8 uses ADB and scrcpy-server. Both refresh the online catalog on opening; platform-specific playback implementations are preserved. See the platform READMEs for build and usage instructions. Project modifications are distributed under GPL-3.0-only; upstream notices and separate third-party licenses are preserved. Do not represent automated scores as manually achieved scores.

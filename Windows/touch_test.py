@@ -4,6 +4,7 @@ import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 
+import appearance
 from control import _run_adb
 
 _PAGE = '''<!doctype html>
@@ -12,10 +13,12 @@ _PAGE = '''<!doctype html>
 <title>Phigros Autoplay · 触控自检</title>
 <style>
 html, body { margin: 0; width: 100%; height: 100%; touch-action: none; overflow: hidden }
-body { background: #101b23; color: #eefaf7; font: 18px system-ui; display: grid; place-items: center }
+body { background: __TEST_BG__; color: __TEST_TEXT__; font: 18px system-ui; display: grid; place-items: center }
 main { text-align: center; pointer-events: none }
-i { position: fixed; width: 24px; height: 24px; border-radius: 50%; opacity: .72;
-    background: #68edd0; transform: translate(-50%, -50%); pointer-events: none }
+main p { color: __TEST_STATUS__ }
+i { position: fixed; width: 24px; height: 24px; border-radius: 50%;
+    background: __TEST_ADDITIONAL__; transform: translate(-50%, -50%); pointer-events: none }
+i.primary { background: __TEST_PRIMARY__ }
 </style>
 <main><h2>触控自检</h2><p>目标 __COUNT__ 个触点</p>
 <p>当前 <span id="current">0</span> · 实测峰值 <span id="peak">0</span></p></main>
@@ -41,6 +44,7 @@ addEventListener('pointerdown', event => {
     if (event.pointerType !== 'touch' || contacts.has(event.pointerId)) return;
     event.target.setPointerCapture(event.pointerId);
     const dot = document.createElement('i');
+    if (event.isPrimary) dot.className = 'primary';
     contacts.set(event.pointerId, dot);
     position(dot, event);
     document.body.append(dot);
@@ -61,7 +65,11 @@ addEventListener('visibilitychange', () => report(document.hidden ? 'hidden' : '
 addEventListener('pagehide', () => report('hidden'));
 report(document.hidden ? 'hidden' : 'ready');
 </script>
-'''
+'''.replace('__TEST_BG__', appearance.TEST_BACKGROUND).replace(
+    '__TEST_TEXT__', appearance.TEST_TEXT,
+).replace('__TEST_STATUS__', appearance.TEST_STATUS).replace(
+    '__TEST_PRIMARY__', appearance.TEST_PRIMARY,
+).replace('__TEST_ADDITIONAL__', appearance.TEST_ADDITIONAL)
 
 
 class TouchTestPage:
@@ -106,7 +114,7 @@ class TouchTestPage:
                 elif action == 'hidden':
                     page.visible = False
                     page.generation += 1
-                elif action.startswith('peak/') and action[5:] in {str(i) for i in range(1, 11)}:
+                elif action.startswith('peak/') and action[5:] in {str(i) for i in range(1, 33)}:
                     with page.lock:
                         page.peak = max(page.peak, int(action[5:]))
                 else:

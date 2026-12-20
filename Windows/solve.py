@@ -11,16 +11,22 @@ class TouchPlan(NamedTuple):
     offset_seconds: float
 
 
-def export_to_json(plan: TouchPlan, out_file: IO):
-    dump({
+def export_to_json(plan: TouchPlan, out_file: IO, *, study=None):
+    payload = {
         'first_note_ms': plan.first_note_ms,
         'offset_seconds': plan.offset_seconds,
         'events': {ts: [event.to_serializable() for event in events] for ts, events in plan.events.items()},
-    }, out_file)
+    }
+    if study is not None:
+        payload['study'] = study
+    dump(payload, out_file, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
 
 
 def load_from_json(in_file: IO) -> TouchPlan:
-    data = load(in_file)
+    return plan_from_dict(load(in_file))
+
+
+def plan_from_dict(data) -> TouchPlan:
     events = {
         int(ts): [TouchEvent.from_serializable(event) for event in events]
         for ts, events in data['events'].items()

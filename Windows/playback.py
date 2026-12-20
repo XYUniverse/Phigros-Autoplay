@@ -132,7 +132,8 @@ class PlaybackSession:
                         # 浏览器异步提交实测峰值，结束连接前留时间接收报告。
                         if test_page.peak < test_page.count:
                             self.stop.wait(0.25)
-                        return f'触控自检完成。目标 {test_page.count}，实测峰值 {test_page.peak}'
+                        verdict = '通过' if test_page.peak >= test_page.count else '触点数未达到目标'
+                        return f'触控自检：{verdict}。目标 {test_page.count}，实测峰值 {test_page.peak}'
                     return result
                 previous_target = target[1]
                 self.messages.put(('stopped', result))

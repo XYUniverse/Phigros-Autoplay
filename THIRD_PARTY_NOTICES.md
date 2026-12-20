@@ -26,4 +26,4 @@
 
 黄色 AP 图标为本项目图标，经项目维护者确认可公开。Android 旋转按钮使用本项目的矢量图标。游戏的商标和内容归各自权利人所有。
 
-Android 在线选谱功能通过网络访问 [7aGiven/Phigros_Resource](https://github.com/7aGiven/Phigros_Resource)。本仓库仅提供访问及解析代码，未收入该曲库或谱面、曲绘、音乐。在线服务及内容可能改变，请遵守数据提供者和游戏权利人的使用条款。
+Android 和 Windows 在线选谱功能通过网络访问 [7aGiven/Phigros_Resource](https://github.com/7aGiven/Phigros_Resource)。本仓库仅提供访问及解析代码，未收入该曲库或谱面、曲绘、音乐。在线服务及内容可能改变，请遵守数据提供者和游戏权利人的使用条款。
