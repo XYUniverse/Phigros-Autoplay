@@ -8,16 +8,16 @@ Phigros Autoplay 是一款用于音游节奏研究、谱面分析及触控规划
 
 | 平台 | 版本 | 环境 | 说明 |
 | --- | --- | --- | --- |
-| [Android](Android/README.md) | V1.5.8 | Android 10 及以上（64 位）；Shizuku | 智能规划、在线和本地谱面、诊断预览、倍速与触点显示 |
-| [Windows](Windows/README.md) | V1.5.8 | Windows、Python 3.10+、ADB、scrcpy-server | 智能规划、在线选谱自动刷新、诊断预览、镜像模式、触控自检 |
+| [Android](Android/README.md) | V1.6 | Android 10 及以上（64 位）；Shizuku | 智能规划、在线和本地谱面、诊断预览、倍速与触点显示 |
+| [Windows](Windows/README.md) | V1.6 | Windows、Python 3.10+、ADB、scrcpy-server | 智能规划、在线选谱自动刷新、诊断预览、镜像模式、触控自检 |
 
-两个平台均为 V1.5.8，保留各自的播放实现与界面。
+两个平台均为 V1.6。Android 以 Miuix Compose 组件重做界面；Windows 保留 Python/Tk 原生行为，采用相同的中性深色、分组布局和圆角控件。规划、缓存和播放实现不变。
 
 ## Android
 
 安装 Shizuku 并启动服务，按应用提示授予权限。支持官谱 JSON、RPE JSON、PEC 和 PEZ 文件；可以导入本地谱面或使用在线选谱。内置规划诊断可研究判定线、音符和触点轨迹。
 
-构建：安装 JDK 17、Android SDK Platform 35 和 Build-Tools；在 Android Studio 打开 `Android/`，或进入该目录执行：
+构建：安装 JDK 21、Android SDK Platform 35 和 Build-Tools；在 Android Studio 打开 `Android/`，或进入该目录执行：
 
 ```bat
 gradlew.bat :app:assembleDebug
@@ -54,4 +54,4 @@ venv\Scripts\python.exe -m pip install -r requirements.txt
 
 ## English
 
-An unofficial Android and Windows tool for rhythm study, touch planning and diagnostics. Android V1.5.8 runs on-device using Shizuku; Windows V1.5.8 uses ADB and scrcpy-server. Both refresh the online catalog on opening; platform-specific playback implementations are preserved. See the platform READMEs for build and usage instructions. Project modifications are distributed under GPL-3.0-only; upstream notices and separate third-party licenses are preserved. Do not represent automated scores as manually achieved scores.
+An unofficial Android and Windows tool for rhythm study, touch planning and diagnostics. Android V1.6 runs on-device using Shizuku; Windows V1.6 uses ADB and scrcpy-server. Both refresh the online catalog on opening; platform-specific playback implementations are preserved. See the platform READMEs for build and usage instructions. Project modifications are distributed under GPL-3.0-only; upstream notices and separate third-party licenses are preserved. Do not represent automated scores as manually achieved scores.

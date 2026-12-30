@@ -79,13 +79,13 @@ public final class TouchTestActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            canvas.drawColor(0xFF111820);
-            paint.setColor(0xFFE8F2F5);
+            canvas.drawColor(AppUi.BACKGROUND);
+            paint.setColor(AppUi.TEXT);
             paint.setTextSize(23 * density);
             canvas.drawText("触控自检", 28 * density, 43 * density, paint);
             paint.setTextSize(15 * density);
             canvas.drawText("点悬浮窗「开始」。触点将依次按下、同时保持，再全部抬起。", 28 * density, 75 * density, paint);
-            paint.setColor(0xFFA6E6D3);
+            paint.setColor(AppUi.SOFT_ACCENT);
             canvas.drawText("目标 " + expected + " 个触点    实测峰值 " + peak + " 个触点", 28 * density, 106 * density, paint);
             if (finished) {
                 String result = cancelled ? "测试已中断" : peak >= expected ? "通过" : "触点数未达到目标";

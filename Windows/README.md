@@ -1,4 +1,6 @@
-# Phigros Autoplay Windows V1.5.8
+# Phigros Autoplay Windows V1.6
+
+V1.6 使用与 Android Miuix 界面一致的中性深色主题、圆角按钮、分组设置、开关与简洁的控件，保留现有 Python/Tkinter 实现和运行方式。
 
 基于 Windows V1.5.7，同步 Android V1.5.8 的在线曲库刷新逻辑：每次打开在线选谱都重新请求最新目录，失败时回退上次有效缓存并提供重试。保留智能、激进与保守规划器、诊断及 Windows 专属 ADB 播放。
 

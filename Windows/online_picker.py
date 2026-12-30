@@ -34,14 +34,15 @@ def run_job(window, work, succeed, fail):
 
 def online_picker(window, choose):
     window.resizable(True, True)
-    window.minsize(550, 380)
-    body = ttk.Frame(window, padding=14)
+    window.minsize(620, 420)
+    body = ttk.Frame(window, padding=18)
     body.pack(fill='both', expand=True)
 
+    ttk.Label(body, text='在线选谱', style='Title.TLabel').pack(anchor='w', pady=(0, 12))
     filters = ttk.Frame(body)
     filters.pack(fill='x')
     query = StringVar(window)
-    ttk.Label(filters, text='搜索曲名').pack(side='left')
+    ttk.Label(filters, text='搜索曲名或曲师').pack(side='left')
     search = ttk.Entry(filters, textvariable=query)
     search.pack(side='left', fill='x', expand=True, padx=(8, 0))
 
@@ -76,7 +77,7 @@ def online_picker(window, choose):
     scroll.pack(side='right', fill='y')
     table.configure(yscrollcommand=scroll.set)
 
-    actions = ttk.Frame(body)
+    actions = ttk.Frame(body, style='Card.TFrame', padding=8)
     actions.pack(fill='x', pady=(8, 0))
     buttons = ttk.Frame(actions)
     buttons.pack(side='right')

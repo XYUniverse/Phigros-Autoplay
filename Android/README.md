@@ -1,4 +1,6 @@
-# Phigros Autoplay Android V1.5.8
+# Phigros Autoplay Android V1.6
+
+V1.6 使用真正的 Miuix 0.3.5 Compose 按钮与设置开关、全新的中性深色卡片布局。保留原生输入框、精确时间滑块、系统对话框、诊断 Canvas 及轻量悬浮窗，确保触控与规划逻辑不受影响。
 
 谱面在手机上由 Python 规划，悬浮开始按钮把触摸计划交给获准的 Shizuku 子服务播放。
 
@@ -37,7 +39,7 @@ v0.6 更新了噪域遮挡几何和移动触点的规划。某一判定位置完
 
 ## 编译
 
-安装 JDK 17 或 21、Android SDK Platform 35 和 Android SDK Build-Tools。可用 Android Studio 打开工程，或运行下面的 Gradle 命令。构建需要访问 Google Maven 和 Maven Central。
+安装 JDK 21、Android SDK Platform 35 和 Android SDK Build-Tools。可用 Android Studio 打开工程，或运行下面的 Gradle 命令。构建需要访问 Google Maven 和 Maven Central。
 
 ```sh
 ./gradlew :app:assembleDebug

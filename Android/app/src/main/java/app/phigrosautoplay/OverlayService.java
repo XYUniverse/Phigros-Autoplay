@@ -187,7 +187,7 @@ public final class OverlayService extends Service {
                 else startPlayback();
             });
             switchMode = overlayButton(this::toggleManual);
-            decorateOverlayButton(switchMode, 0xF3233B43, AppUi.TEXT);
+            decorateOverlayButton(switchMode, 0xF3303038, AppUi.TEXT);
             LinearLayout.LayoutParams adjacent = new LinearLayout.LayoutParams(-2, -2);
             adjacent.rightMargin = dp(4);
             controls.addView(switchMode, adjacent);
@@ -200,7 +200,7 @@ public final class OverlayService extends Service {
             chartLabel.setEllipsize(TextUtils.TruncateAt.END);
             chartLabel.setMaxWidth(dp(170));
             chartLabel.setPadding(dp(6), dp(2), dp(6), dp(2));
-            chartLabel.setBackground(AppUi.shape(0xDF17262D, AppUi.LINE, dp(6), dp(1)));
+            chartLabel.setBackground(AppUi.shape(0xDF1E1E23, AppUi.LINE, dp(12), 0));
             LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(-2, -2);
             below.topMargin = dp(3);
             panel.addView(chartLabel, below);
@@ -234,15 +234,15 @@ public final class OverlayService extends Service {
     private void decorateOverlayButton(TextView button, int fill, int text) {
         button.setTextColor(text);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
-                AppUi.shape(fill, AppUi.LINE, dp(10), dp(1)), null));
+                AppUi.shape(fill, AppUi.LINE, dp(16), 0), null));
     }
 
     private void updatePanel() {
         if (panel != null) {
             startStop.setText(playing ? "停止" : ready ? "开始" : "准备中");
             startStop.setEnabled(ready);
-            decorateOverlayButton(startStop, playing ? 0xF3493039 : 0xF324443A,
-                    playing ? 0xFFFFD6D9 : AppUi.ACCENT);
+            decorateOverlayButton(startStop, playing ? 0xF3512933 : 0xF33985FF,
+                    playing ? 0xFFFFD6D9 : 0xFFFFFFFF);
             switchMode.setText(manual ? "切换程序" : "切换手动");
             switchMode.setVisibility(playing ? View.VISIBLE : View.GONE);
             chartLabel.setText(chartName);

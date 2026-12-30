@@ -1,7 +1,7 @@
 package app.phigrosautoplay;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -14,8 +14,6 @@ import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -37,7 +35,7 @@ import java.util.concurrent.Executors;
 
 import rikka.shizuku.Shizuku;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     private static final int OPEN_CHART = 1;
     private static final int SHIZUKU_PERMISSION = 2;
     private static final int OPEN_ONLINE_CHART = 4;
@@ -46,9 +44,9 @@ public final class MainActivity extends Activity {
     static final ExecutorService PLANNER = Executors.newSingleThreadExecutor();
     private AppUi ui;
     private TextView message, selectedChart;
-    private Button shizukuPermission, overlayPermission, selectOnline, select, savedPlans, planChart, study, launch, settings;
+    private MiuixButton shizukuPermission, overlayPermission, selectOnline, select, savedPlans, planChart, study, launch, settings;
     private LinearLayout planOptions;
-    private CheckBox mirror;
+    private MiuixSwitch mirror;
     private Spinner algorithm;
     private File chartFile;
     private boolean chartTemporary;
@@ -66,25 +64,28 @@ public final class MainActivity extends Activity {
         ui = new AppUi(this);
         LinearLayout page = ui.screen(this, "Phigros Autoplay");
         LinearLayout permissions = ui.card();
-        ui.add(permissions, ui.text("权限", 16, AppUi.TEXT, true), 0);
+        
         LinearLayout permissionRow = new LinearLayout(this);
         shizukuPermission = ui.button("授权 Shizuku", this::authorizeShizuku);
         overlayPermission = ui.button("开启悬浮窗权限", () -> startActivity(new Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
         ui.addEqual(permissionRow, shizukuPermission, 0);
         ui.addEqual(permissionRow, overlayPermission, 8);
-        ui.add(permissions, permissionRow, 10);
-        ui.add(page, permissions, 20);
+        ui.add(permissions, permissionRow, 0);
+        ui.add(page, ui.section("权限"), 20);
+        ui.add(page, permissions, 8);
 
         LinearLayout planner = ui.card();
-        selectOnline = ui.button("在线选择谱面",
+        selectOnline = ui.row("在线选择谱面",
                 () -> startActivityForResult(new Intent(this, OnlineChartActivity.class), OPEN_ONLINE_CHART));
-        select = ui.button("选择本地谱面", this::openChart);
-        savedPlans = ui.button("打开已规划谱面", this::openSavedPlan);
+        select = ui.row("选择本地谱面", this::openChart);
+        savedPlans = ui.row("打开已规划谱面", this::openSavedPlan);
         ui.add(planner, selectOnline, 0);
-        ui.add(planner, select, 8);
-        ui.add(planner, savedPlans, 8);
-        selectedChart = ui.text("", 13, AppUi.ACCENT, false);
+        ui.divider(planner);
+        ui.add(planner, select, 0);
+        ui.divider(planner);
+        ui.add(planner, savedPlans, 0);
+        selectedChart = ui.text("", 14, AppUi.SOFT_ACCENT, false);
         selectedChart.setPadding(ui.dp(2), 0, ui.dp(2), 0);
         selectedChart.setVisibility(View.GONE);
         ui.add(planner, selectedChart, 8);
@@ -96,22 +97,20 @@ public final class MainActivity extends Activity {
         algorithm = createAlgorithmPicker();
         algorithmTitle.setLabelFor(algorithm.getId());
         FrameLayout selection = new FrameLayout(this);
-        selection.setBackground(AppUi.shape(0xFF101E24, AppUi.LINE, ui.dp(12), ui.dp(1)));
+        selection.setBackground(AppUi.shape(AppUi.INPUT, AppUi.LINE, ui.dp(16), 0));
         selection.addView(algorithm, new FrameLayout.LayoutParams(-1, -2));
         ui.add(planOptions, selection, 10);
-        mirror = new CheckBox(this);
-        mirror.setText("镜像模式");
-        mirror.setTextColor(AppUi.TEXT);
-        mirror.setTextSize(15);
-        mirror.setMinHeight(ui.dp(48));
+        mirror = new MiuixSwitch(this, "镜像模式", false);
         mirror.setOnCheckedChangeListener((button, checked) -> invalidatePlan());
         ui.add(planOptions, mirror, 4);
         planChart = ui.button("规划谱面", this::planSelectedChart);
-        ui.add(planOptions, planChart, 4);
+        ui.buttonStyle(planChart, AppUi.ACCENT, 0xFFFFFFFF);
+        ui.add(planOptions, planChart, 6);
         ui.add(planner, planOptions, 12);
-        study = ui.button("查看规划诊断", this::openStudy);
+        study = ui.row("查看规划诊断", this::openStudy);
         ui.add(planner, study, 8);
-        ui.add(page, planner, 16);
+        ui.add(page, ui.section("谱面规划"), 18);
+        ui.add(page, planner, 8);
         algorithm.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 invalidatePlan();
@@ -120,7 +119,7 @@ public final class MainActivity extends Activity {
         });
         LinearLayout playback = new LinearLayout(this);
         launch = ui.button("开始", () -> launchOverlay(planFile));
-        ui.buttonStyle(launch, AppUi.ACCENT, 0xFF12261E);
+        ui.buttonStyle(launch, AppUi.ACCENT, 0xFFFFFFFF);
         ui.addEqual(playback, launch, 0);
         ui.addEqual(playback, ui.button("关闭悬浮窗", () -> stopService(new Intent(this, OverlayService.class))), 8);
         ui.add(page, playback, 16);
@@ -129,8 +128,10 @@ public final class MainActivity extends Activity {
         message.setLineSpacing(ui.dp(3), 1);
         message.setPadding(ui.dp(2), 0, ui.dp(2), 0);
         ui.add(page, message, 13);
-        settings = ui.button("设置", () -> startActivity(new Intent(this, SettingsActivity.class)));
-        ui.add(page, settings, 20);
+        settings = ui.row("设置", () -> startActivity(new Intent(this, SettingsActivity.class)));
+        LinearLayout settingsCard = ui.card();
+        ui.add(settingsCard, settings, 0);
+        ui.add(page, settingsCard, 16);
         PlanCache.migrate(this);
         String remembered = getPreferences(MODE_PRIVATE).getString(LAST_PLAN, null);
         String preferred = PlanCache.preferredName(remembered);
@@ -151,7 +152,7 @@ public final class MainActivity extends Activity {
         Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
         spinner.setId(View.generateViewId());
         spinner.setMinimumHeight(ui.dp(48));
-        spinner.setPopupBackgroundDrawable(AppUi.shape(AppUi.SURFACE, AppUi.LINE, ui.dp(12), ui.dp(1)));
+        spinner.setPopupBackgroundDrawable(AppUi.shape(AppUi.SURFACE, AppUi.LINE, ui.dp(16), 0));
         String[] labels = {PlanCache.algorithmLabel(PlanCache.SMART), PlanCache.algorithmLabel(PlanCache.AGGRESSIVE)};
         ArrayAdapter<String> choices = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels) {
             @Override public View getView(int position, View convert, ViewGroup parent) {
@@ -209,9 +210,9 @@ public final class MainActivity extends Activity {
         launch.setEnabled(!busy && planFile != null && shizuku && overlay);
     }
 
-    private void updatePermission(Button button, boolean authorized, String action, String complete) {
+    private void updatePermission(MiuixButton button, boolean authorized, String action, String complete) {
         button.setText(authorized ? complete : action);
-        ui.buttonStyle(button, authorized ? 0xFF25483D : 0xFF22353D, authorized ? AppUi.ACCENT : AppUi.TEXT);
+        ui.buttonStyle(button, authorized ? AppUi.SELECTED : AppUi.CONTROL, authorized ? AppUi.SOFT_ACCENT : AppUi.TEXT);
     }
 
     private void requestNotificationPermission() {

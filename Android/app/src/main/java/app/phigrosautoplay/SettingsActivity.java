@@ -1,6 +1,6 @@
 package app.phigrosautoplay;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -10,23 +10,21 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
 
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends ComponentActivity {
     static final String SHOW_CHART_NAME = "showChartName";
     static final String SHOW_TOUCH_MARKERS = "showTouchMarkers";
     static final String START_MANUAL = "startManual";
-    private Button touchTest;
+    private MiuixButton touchTest;
 
     static SharedPreferences preferences(Context context) {
         return context.getSharedPreferences("app_settings", Context.MODE_PRIVATE);
@@ -37,27 +35,34 @@ public final class SettingsActivity extends Activity {
         super.onCreate(state);
         AppUi ui = new AppUi(this);
         LinearLayout page = ui.screen(this, "设置");
+        ui.add(page, ui.section("显示与触点"), 20);
+        LinearLayout visuals = ui.card();
+        ui.add(visuals, settingSwitch(ui, "显示谱面名称", SHOW_CHART_NAME, true), 0);
+        ui.divider(visuals);
+        ui.add(visuals, settingSwitch(ui, "显示触点", SHOW_TOUCH_MARKERS, false), 0);
+        ui.add(visuals, new MarkerPreferencesView(this, ui), 4);
+        ui.add(page, visuals, 8);
+
+        ui.add(page, ui.section("播放"), 18);
         LinearLayout controls = ui.card();
-        ui.add(controls, settingSwitch(ui, "显示铺面名称", SHOW_CHART_NAME, true), 0);
-        ui.add(controls, settingSwitch(ui, "显示触点", SHOW_TOUCH_MARKERS, false), 0);
-        ui.add(controls, new MarkerPreferencesView(this, ui), 4);
-        ui.add(controls, ui.text("初始击打者", 16, AppUi.TEXT, true), 12);
-        ui.add(controls, initialPlayerPicker(), 3);
-        ui.add(controls, ui.button("管理规划", this::showPlans), 10);
-        touchTest = ui.button("打开触控自检", this::chooseTouchCount);
-        ui.add(controls, touchTest, 8);
-        ui.add(controls, ui.button("制作名单", this::showCredits), 8);
-        ui.add(page, controls, 20);
+        ui.add(controls, ui.text("初始击打者", 15, AppUi.TEXT, true), 4);
+        ui.add(controls, initialPlayerPicker(), 4);
+        ui.add(page, controls, 8);
+
+        ui.add(page, ui.section("工具"), 18);
+        LinearLayout tools = ui.card();
+        ui.add(tools, ui.row("管理规划", this::showPlans), 0);
+        ui.divider(tools);
+        touchTest = ui.row("打开触控自检", this::chooseTouchCount);
+        ui.add(tools, touchTest, 0);
+        ui.divider(tools);
+        ui.add(tools, ui.row("制作名单", this::showCredits), 0);
+        ui.add(page, tools, 8);
     }
 
-    private Switch settingSwitch(AppUi ui, String label, String key, boolean defaultValue) {
+    private MiuixSwitch settingSwitch(AppUi ui, String label, String key, boolean defaultValue) {
         SharedPreferences store = preferences(this);
-        Switch option = new Switch(this);
-        option.setText(label);
-        option.setTextSize(16);
-        option.setTextColor(AppUi.TEXT);
-        option.setMinHeight(ui.dp(48));
-        option.setChecked(store.getBoolean(key, defaultValue));
+        MiuixSwitch option = new MiuixSwitch(this, label, store.getBoolean(key, defaultValue));
         option.setOnCheckedChangeListener((view, checked) -> store.edit().putBoolean(key, checked).apply());
         return option;
     }
@@ -147,7 +152,7 @@ public final class SettingsActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         ui.add(credits, title, 12);
 
-        TextView authors = ui.text("原作者　昕辰丶\n上游 Phisap　kvarenzn\n项目维护　XYUniverse\nAndroid 版协作　ChatGPT",
+        TextView authors = ui.text("原作者　昕辰丶\n上游 Phisap　kvarenzn\n项目维护　XYUniverse\nAndroid 版协作　ChatGPT\n界面组件　Miuix (Apache-2.0)",
                 15, AppUi.MUTED, false);
         authors.setGravity(Gravity.CENTER);
         authors.setLineSpacing(ui.dp(6), 1);

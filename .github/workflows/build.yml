@@ -44,7 +44,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Install Android SDK tools
         shell: bash
@@ -225,3 +225,5 @@ jobs:
         run: python -B tests/smoke.py windows
       - name: Verify Windows application dependencies and module imports
         run: python -B -c "import sys, tkinter; sys.path.insert(0, 'Windows'); import main, ttkbootstrap; tkinter.Tcl(); print('Windows application imports OK')"
+      - name: Construct Windows UI and verify callbacks
+        run: python -B tests/ui_smoke.py

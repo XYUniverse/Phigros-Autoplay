@@ -1,6 +1,6 @@
 package app.phigrosautoplay;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
@@ -14,12 +14,12 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
+import android.graphics.drawable.ColorDrawable;
 import android.widget.TextView;
 
 import java.io.File;
@@ -32,12 +32,12 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class OnlineChartActivity extends Activity {
+public final class OnlineChartActivity extends ComponentActivity {
     static final String CHART_PATH = "onlineChartPath";
     static final String CHART_NAME = "onlineChartName";
     private static final ExecutorService CATALOG_IO = Executors.newSingleThreadExecutor();
     private static final ExecutorService DOWNLOADS = Executors.newSingleThreadExecutor();
-    private final Button[] difficulties = new Button[OnlineCharts.DIFFICULTIES.size()];
+    private final MiuixButton[] difficulties = new MiuixButton[OnlineCharts.DIFFICULTIES.size()];
     private OnlineCharts charts;
     private AppUi ui;
     private OnlineCharts.Catalog catalog;
@@ -46,7 +46,7 @@ public final class OnlineChartActivity extends Activity {
     private ListView songList;
     private ArrayAdapter<OnlineCharts.Song> songs;
     private TextView selection, status;
-    private Button retry, filters;
+    private MiuixButton retry, filters;
     private int difficultyMask;
     private BigDecimal minimumRating, maximumRating;
     private boolean downloading;
@@ -58,9 +58,19 @@ public final class OnlineChartActivity extends Activity {
         ui = new AppUi(this);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(0xFF101A20);
+        page.setBackgroundColor(AppUi.BACKGROUND);
         page.setFocusableInTouchMode(true);
-        ui.padForInsets(page, 16, 12, true);
+        ui.padForInsets(page, 16, 10, true);
+        LinearLayout heading = new LinearLayout(this);
+        MiuixButton back = ui.button("‹", this::finish);
+        back.setContentDescription("返回");
+        heading.addView(back, new LinearLayout.LayoutParams(ui.dp(46), -2));
+        TextView titleText = ui.text("在线选谱", 27, AppUi.TEXT, true);
+        titleText.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams titleSize = new LinearLayout.LayoutParams(0, -1, 1);
+        titleSize.leftMargin = ui.dp(10);
+        heading.addView(titleText, titleSize);
+        ui.add(page, heading, 0);
 
         search = new EditText(this);
         search.setSingleLine(true);
@@ -72,13 +82,13 @@ public final class OnlineChartActivity extends Activity {
         search.setTextSize(16);
         search.setMinHeight(ui.dp(48));
         search.setPadding(ui.dp(14), 0, ui.dp(14), 0);
-        search.setBackground(AppUi.shape(AppUi.SURFACE, AppUi.LINE, ui.dp(12), ui.dp(1)));
+        search.setBackground(AppUi.shape(AppUi.INPUT, AppUi.LINE, ui.dp(18), 0));
         search.setOnEditorActionListener((view, action, event) -> {
             if (action != EditorInfo.IME_ACTION_SEARCH) return false;
             hideKeyboard();
             return true;
         });
-        ui.add(page, search, 0);
+        ui.add(page, search, 10);
         filters = ui.button("筛选谱面", this::showFilters);
         ui.add(page, filters, 8);
 
@@ -90,6 +100,11 @@ public final class OnlineChartActivity extends Activity {
         ui.add(page, retry, 8);
 
         songList = new ListView(this);
+        songList.setBackground(AppUi.shape(AppUi.SURFACE, AppUi.LINE, ui.dp(20), 0));
+        songList.setClipToOutline(true);
+        songList.setDivider(new ColorDrawable(AppUi.LINE));
+        songList.setDividerHeight(ui.dp(1));
+        songList.setVerticalScrollBarEnabled(false);
         songs = new ArrayAdapter<>(this, android.R.layout.simple_list_item_2,
                 android.R.id.text1, new ArrayList<>()) {
             @Override
@@ -135,11 +150,11 @@ public final class OnlineChartActivity extends Activity {
         levels.setBaselineAligned(false);
         for (int index = 0; index < difficulties.length; index++) {
             int difficulty = index;
-            Button button = ui.button(OnlineCharts.DIFFICULTIES.get(index), () -> download(difficulty));
-            ui.buttonStyle(button, 0xFF23483C, AppUi.ACCENT);
-            button.setPadding(ui.dp(4), ui.dp(5), ui.dp(4), ui.dp(5));
+            MiuixButton button = ui.button(OnlineCharts.DIFFICULTIES.get(index), () -> download(difficulty));
+            ui.buttonStyle(button, AppUi.SELECTED, AppUi.SOFT_ACCENT);
+            button.setPadding(0, 0, 0, 0);
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+                    0, ui.dp(62), 1);
             size.leftMargin = index == 0 ? 0 : ui.dp(6);
             levels.addView(button, size);
             difficulties[index] = button;
@@ -348,10 +363,11 @@ public final class OnlineChartActivity extends Activity {
         selection.setText(selected == null ? "选择曲目后可下载谱面" : selected.title);
         int matches = selected == null ? 0 : matchingDifficulties(selected);
         for (int index = 0; index < difficulties.length; index++) {
-            Button button = difficulties[index];
+            MiuixButton button = difficulties[index];
             boolean available = (matches & (1 << index)) != 0;
             String label = OnlineCharts.DIFFICULTIES.get(index);
-            button.setText(selected == null ? label : selected.difficultyLabel(index));
+            String difficultyText = selected == null ? label : selected.difficultyLabel(index);
+            button.setText(difficultyText.contains("\n") ? difficultyText : difficultyText + "\n—");
             String description = button.getText().toString().replace('\n', ' ');
             button.setContentDescription(available ? description : description + " 不可选");
             button.setEnabled(available && !downloading);

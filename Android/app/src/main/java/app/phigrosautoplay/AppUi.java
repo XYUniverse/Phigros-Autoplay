@@ -8,23 +8,30 @@ import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.widget.SeekBar;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 final class AppUi {
-    static final int TEXT = 0xFFF2F8F6;
-    static final int MUTED = 0xFFABC0C2;
-    static final int ACCENT = 0xFFADEBCF;
-    static final int LINE = 0xFF34505A;
-    static final int SURFACE = 0xFF17262D;
-    static final int DISABLED = 0xFF758487;
+    static final int BACKGROUND = 0xFF111113;
+    static final int TEXT = 0xFFF5F5F7;
+    static final int MUTED = 0xFFA4A4AE;
+    static final int ACCENT = 0xFF3985FF;
+    static final int LINE = 0xFF36363E;
+    static final int SURFACE = 0xFF1E1E23;
+    static final int DISABLED = 0xFF696972;
+    static final int CONTROL = 0xFF303038;
+    static final int INPUT = 0xFF28282F;
+    static final int SELECTED = 0xFF253A5A;
+    static final int SOFT_ACCENT = 0xFFA9CAFF;
     private static final int[][] ENABLED_STATES = {{-android.R.attr.state_enabled}, {}};
     static final ColorStateList SLIDER_TINT = new ColorStateList(ENABLED_STATES, new int[]{DISABLED, ACCENT});
     private final Context context;
@@ -41,15 +48,21 @@ final class AppUi {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(wideLandscape);
-        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF172830, 0xFF101A20}));
+        scroll.setBackgroundColor(BACKGROUND);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         FrameLayout viewport = new FrameLayout(context);
         LinearLayout page = new ContentColumn(wideLandscape);
         page.setOrientation(LinearLayout.VERTICAL);
         viewport.addView(page, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         scroll.addView(viewport, new ScrollView.LayoutParams(-1, -2));
-        padForInsets(scroll, wideLandscape ? 12 : 20, wideLandscape ? 16 : 24, false);
-        add(page, text(heading, 31, TEXT, true), 0);
+        padForInsets(scroll, wideLandscape ? 12 : 16, wideLandscape ? 12 : 20, false);
+        if (!(activity instanceof MainActivity)) {
+            MiuixButton back = button("‹  返回", activity::finish);
+            back.setColors(BACKGROUND, SOFT_ACCENT);
+            page.addView(back, new LinearLayout.LayoutParams(dp(82), -2));
+        }
+        add(page, text(heading, 32, TEXT, true), 6);
         activity.setContentView(scroll);
         return page;
     }
@@ -74,8 +87,8 @@ final class AppUi {
     LinearLayout card() {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(15), dp(13), dp(15), dp(15));
-        card.setBackground(shape(SURFACE, LINE, dp(18), dp(1)));
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        card.setBackground(shape(SURFACE, LINE, dp(22), 0));
         return card;
     }
 
@@ -88,28 +101,58 @@ final class AppUi {
         return text;
     }
 
-    Button button(String label, Runnable action) {
-        Button button = new Button(context);
-        button.setText(label);
-        button.setTextSize(14);
-        button.setAllCaps(false);
-        button.setMinWidth(0);
-        button.setMinimumWidth(0);
-        button.setMinHeight(dp(49));
-        button.setMinimumHeight(dp(49));
-        button.setPadding(dp(12), dp(9), dp(12), dp(9));
-        button.setStateListAnimator(null);
-        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        button.setOnClickListener(view -> action.run());
-        buttonStyle(button, 0xFF22353D, TEXT);
+    MiuixButton button(String label, Runnable action) {
+        return new MiuixButton(context, label, action);
+    }
+
+    MiuixButton row(String label, Runnable action) {
+        MiuixButton button = button(label, action);
+        button.navigationRow();
         return button;
     }
 
-    void buttonStyle(Button button, int fill, int text) {
-        GradientDrawable background = shape(fill, LINE, dp(12), dp(1));
-        background.setColor(new ColorStateList(ENABLED_STATES, new int[]{0xFF202F35, fill}));
-        button.setTextColor(new ColorStateList(ENABLED_STATES, new int[]{0xFF93A8A9, text}));
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), background, null));
+    void buttonStyle(MiuixButton button, int fill, int text) {
+        button.setColors(fill, text);
+    }
+
+    TextView section(String label) {
+        TextView view = text(label, 13, MUTED, true);
+        view.setPadding(dp(5), 0, dp(5), 0);
+        return view;
+    }
+
+    void divider(LinearLayout parent) {
+        View line = new View(context);
+        line.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(1));
+        lp.leftMargin = dp(4);
+        lp.rightMargin = dp(4);
+        parent.addView(line, lp);
+    }
+
+    // Native precision scrubber intentionally retained for onStart/onStop tracking and accessibility.
+    void styleSeekBar(SeekBar seek) {
+        seek.setProgressTintList(SLIDER_TINT);
+        seek.setThumbTintList(ColorStateList.valueOf(0xFFF5F5F7));
+        GradientDrawable track = shape(0xFF36363E, LINE, dp(10), 0);
+        track.setSize(dp(100), dp(12));
+        GradientDrawable fill = shape(ACCENT, LINE, dp(10), 0);
+        fill.setSize(dp(100), dp(12));
+        ClipDrawable progress = new ClipDrawable(fill, Gravity.LEFT, ClipDrawable.HORIZONTAL);
+        LayerDrawable layers = new LayerDrawable(new android.graphics.drawable.Drawable[]{track, progress});
+        layers.setId(0, android.R.id.background);
+        layers.setId(1, android.R.id.progress);
+        layers.setLayerHeight(0, dp(12));
+        layers.setLayerHeight(1, dp(12));
+        layers.setLayerGravity(0, Gravity.FILL_HORIZONTAL | Gravity.CENTER_VERTICAL);
+        layers.setLayerGravity(1, Gravity.FILL_HORIZONTAL | Gravity.CENTER_VERTICAL);
+        seek.setProgressDrawable(layers);
+        GradientDrawable thumb = shape(0xFFF5F5F7, LINE, dp(12), 0);
+        thumb.setSize(dp(16), dp(16));
+        seek.setThumb(thumb);
+        seek.setThumbTintList(new ColorStateList(ENABLED_STATES, new int[]{DISABLED, 0xFFF5F5F7}));
+        seek.setProgressTintList(SLIDER_TINT);
+        seek.setMinimumHeight(dp(42));
     }
 
     void add(LinearLayout parent, View child, int topSpace) {

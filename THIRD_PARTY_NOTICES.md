@@ -15,6 +15,8 @@
 | --- | --- | --- |
 | Gradle Wrapper（随源码提交） | 8.9 | [Gradle](https://github.com/gradle/gradle)，Apache-2.0；[许可证](LICENSES/Apache-2.0.txt)，JAR 内保留 META-INF/LICENSE |
 | Android Gradle Plugin | 8.7.3 | [Android Tools](https://android.googlesource.com/platform/tools/base/) |
+| Miuix (Android UI) | 0.3.5 | [Miuix](https://github.com/compose-miuix-ui/miuix)，Apache-2.0；[许可证](LICENSES/Apache-2.0.txt) |
+| Kotlin / Compose | Kotlin 2.1.10 / Compose 1.8.0 | [Kotlin](https://github.com/JetBrains/kotlin) / [AndroidX](https://github.com/androidx/androidx)，Apache-2.0 |
 | Chaquopy | 16.1.0 | [Chaquopy](https://github.com/chaquo/chaquopy) |
 | Shizuku API / Provider | 13.1.5 | [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) |
 | Python | Android 3.12 / Windows 3.10+ | [Python licensing](https://docs.python.org/3/license.html) |

@@ -94,11 +94,13 @@ class StudyView:
         self.status.destroy()
         window.title('规划诊断 · ' + self.study['title'])
         window.resizable(True, True)
-        window.geometry('900x690')
-        window.minsize(630, 455)
-        body = ttk.Frame(window, padding=12)
+        window.geometry('960x710')
+        window.minsize(770, 510)
+        body = ttk.Frame(window, padding=16)
         body.pack(fill='both', expand=True)
 
+        ttk.Label(body, text='规划诊断', style='Title.TLabel').pack(anchor='w')
+        ttk.Label(body, text=self.study['title'], style='Muted.TLabel').pack(anchor='w', pady=(0, 9))
         row = ttk.Frame(body)
         row.pack(fill='x')
         ttk.Button(row, text='上一键', command=lambda: self.select(self.combo - 1)).pack(side='left')
@@ -110,7 +112,7 @@ class StudyView:
         number.pack(side='left', padx=(8, 3))
         number.bind('<Return>', lambda _: self.locate())
         ttk.Button(row, text='定位 Combo', command=self.locate).pack(side='left')
-        self.play = ttk.Button(row, text='播放', command=self.toggle, style='Preview.TButton')
+        self.play = ttk.Button(row, text='播放', command=self.toggle, style='Main.TButton')
         self.play.pack(side='left', padx=9)
 
         alt = 'algo1' if self.study['algorithm'] == 'smart' else 'smart'
@@ -128,7 +130,7 @@ class StudyView:
         self.markers = StringVar(window, options['markers'])
         self.speed = StringVar(window, f"{options['speed'] / 100:.2f}×")
         self.speed_factor = options['speed'] / 100
-        ttk.Checkbutton(settings, text='双押提示', variable=self.chords, command=self.change_options).pack(
+        ttk.Checkbutton(settings, text='双押提示', variable=self.chords, command=self.change_options, style='Switch.TCheckbutton').pack(
             side='left'
         )
         ttk.Label(settings, text='触点显示').pack(side='left', padx=(10, 5))
@@ -175,7 +177,7 @@ class StudyView:
     def add_panel(self, title):
         panel = ttk.Frame(self.plot, padding=(0, 0, 5, 0))
         panel.pack(side='left', fill='both', expand=True)
-        ttk.Label(panel, text=title).pack(anchor='w')
+        ttk.Label(panel, text=title, style='Section.TLabel').pack(anchor='w', pady=(0, 5))
         canvas = Canvas(
             panel, background=appearance.PLOT_MARGIN, autostyle=False, highlightthickness=0, width=285, height=174
         )

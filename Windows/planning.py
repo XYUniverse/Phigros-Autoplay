@@ -14,7 +14,7 @@ from chart_input import load_document, parse_document
 from note import Note
 from solve import TouchPlan, export_to_json, load_from_json, plan_from_dict
 
-VERSION = '1.5.8'
+VERSION = '1.6'
 PLAN_VERSION = 6
 PLANNERS = {'smart': ('智能（推荐）', algo_smart), 'algo2': ('激进', algo2), 'algo1': ('保守', algo1)}
 ROOT = Path(__file__).resolve().parent

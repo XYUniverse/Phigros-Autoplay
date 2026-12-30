@@ -1,28 +1,29 @@
-"""Android 1.5.7 的 AppTheme、AppUi、StudyPlot 与触点配色。"""
+"""Miuix-inspired native Tk theme. UI palette only; playback and planning are unchanged."""
 
 from functools import lru_cache
 
-BACKGROUND = '#101a20'
-HEADER = '#172830'
-SURFACE = '#17262d'
-BORDER = '#34505a'
-TEXT = '#f2f8f6'
-MUTED = '#abc0c2'
-ACCENT = '#adebcf'
-ACCENT_TEXT = '#12261e'
-CONTROL = '#22353d'
-DISABLED_BACKGROUND = '#202f35'
-DISABLED_TEXT = '#93a8a9'
-DISABLED_INDICATOR = '#758487'
-SELECTED = '#25483d'
-DIFFICULTY = '#23483c'
-PREVIEW_BUTTON = '#25444a'
-MARKER_PREVIEW = '#102027'
-OVERLAY_BUTTON = '#233b43'
-OVERLAY_READY = '#24443a'
-OVERLAY_STOP = '#493039'
+BACKGROUND = '#111113'
+HEADER = '#111113'
+SURFACE = '#1e1e23'
+BORDER = '#36363e'
+TEXT = '#f5f5f7'
+MUTED = '#a4a4ae'
+ACCENT = '#3985ff'
+ACCENT_TEXT = '#ffffff'
+CONTROL = '#303038'
+DISABLED_BACKGROUND = '#29292f'
+DISABLED_TEXT = '#7f7f89'
+DISABLED_INDICATOR = '#696972'
+SELECTED = '#253a5a'
+DIFFICULTY = '#253a5a'
+PREVIEW_BUTTON = '#253a5a'
+MARKER_PREVIEW = '#28282f'
+OVERLAY_BUTTON = '#303038'
+OVERLAY_READY = '#3985ff'
+OVERLAY_STOP = '#512933'
 OVERLAY_STOP_TEXT = '#ffd6d9'
 
+SOFT_ACCENT = '#a9caff'
 PLOT_MARGIN = '#0b141b'
 PLOT_BACKGROUND = '#14242d'
 PLOT_GRID = '#223640'
@@ -43,9 +44,9 @@ POINTER_COLORS = (
     '#a4e29c',
 )
 
-TEST_BACKGROUND = '#111820'
-TEST_TEXT = '#e8f2f5'
-TEST_STATUS = '#a6e6d3'
+TEST_BACKGROUND = '#111113'
+TEST_TEXT = '#f5f5f7'
+TEST_STATUS = '#a9caff'
 TEST_PRIMARY = '#83ddd1'
 TEST_ADDITIONAL = '#fccd88'
 
@@ -94,11 +95,12 @@ def apply_theme(root):
     # 保留 Tk 的控件行为，使用 APK 的按钮、焦点和不可用状态配色。
     for name, background, foreground in (
         ('TButton', CONTROL, TEXT),
+        ('Row.TButton', SURFACE, TEXT),
         ('Main.TButton', ACCENT, ACCENT_TEXT),
-        ('Preview.TButton', PREVIEW_BUTTON, ACCENT),
-        ('Difficulty.TButton', DIFFICULTY, ACCENT),
+        ('Preview.TButton', PREVIEW_BUTTON, SOFT_ACCENT),
+        ('Difficulty.TButton', DIFFICULTY, SOFT_ACCENT),
         ('Overlay.TButton', blend(OVERLAY_BUTTON, BACKGROUND, 243), TEXT),
-        ('Ready.TButton', blend(OVERLAY_READY, BACKGROUND, 243), ACCENT),
+        ('Ready.TButton', blend(OVERLAY_READY, BACKGROUND, 243), ACCENT_TEXT),
         ('Stop.TButton', blend(OVERLAY_STOP, BACKGROUND, 243), OVERLAY_STOP_TEXT),
     ):
         style.configure(
@@ -125,7 +127,15 @@ def apply_theme(root):
             bordercolor=[('disabled', BORDER), ('focus', ACCENT)],
         )
     style.configure('Muted.TLabel', foreground=MUTED)
-    style.configure('Accent.TLabel', foreground=ACCENT)
+    style.configure('Accent.TLabel', foreground=SOFT_ACCENT)
+    style.configure('Title.TLabel', font=('Segoe UI', 23, 'bold'), foreground=TEXT)
+    style.configure('Section.TLabel', font=('Segoe UI', 10, 'bold'), foreground=MUTED)
+    style.configure('TLabelframe', borderwidth=0, relief='flat')
+    style.configure('TLabel', font=('Segoe UI', 10))
+    style.configure('Treeview', rowheight=max(32, round(root.winfo_fpixels('25p'))), font=('Segoe UI', 10))
+    style.configure('TEntry', padding=8)
+    style.configure('TCombobox', padding=6)
+    style.configure('TSpinbox', padding=5)
     style.configure('Disabled.TLabel', foreground=DISABLED_INDICATOR)
     style.configure(
         'TLabelframe', background=SURFACE, bordercolor=BORDER, lightcolor=SURFACE, darkcolor=SURFACE
@@ -133,7 +143,8 @@ def apply_theme(root):
     style.configure('TLabelframe.Label', background=SURFACE, foreground=TEXT)
     for widget in ('TFrame', 'TLabel', 'TCheckbutton', 'TRadiobutton'):
         style.configure(f'Card.{widget}', background=SURFACE)
-    style.configure('Card.Accent.TLabel', background=SURFACE, foreground=ACCENT)
+    style.configure('Card.Accent.TLabel', background=SURFACE, foreground=SOFT_ACCENT)
+    style.configure('Card.Muted.TLabel', background=SURFACE, foreground=MUTED)
     for widget in ('TCheckbutton', 'TRadiobutton', 'Card.TCheckbutton', 'Card.TRadiobutton'):
         style.map(widget, foreground=[('disabled', DISABLED_TEXT), ('!disabled', TEXT)])
     style.configure('Treeview.Heading', background=CONTROL, foreground=TEXT)
@@ -141,13 +152,14 @@ def apply_theme(root):
     style.map(
         'Treeview',
         bordercolor=[('focus', ACCENT), ('!focus', BORDER)],
-        foreground=[('disabled', DISABLED_TEXT), ('selected', ACCENT)],
+        foreground=[('disabled', DISABLED_TEXT), ('selected', SOFT_ACCENT)],
     )
     for widget in ('TEntry', 'TCombobox', 'TSpinbox'):
         style.configure(
-            widget, insertcolor=TEXT, bordercolor=BORDER, selectbackground=SELECTED, selectforeground=ACCENT
+            widget, insertcolor=TEXT, bordercolor=BORDER, selectbackground=SELECTED, selectforeground=SOFT_ACCENT
         )
         style.map(widget, foreground=[('disabled', DISABLED_TEXT), ('!disabled', TEXT)])
+    _rounded_controls(root, style)
     _scale_style(root, style)
 
     # 覆盖 Tk 原生下拉列表和简单输入框的默认颜色。
@@ -175,6 +187,78 @@ def apply_theme(root):
     return style
 
 
+def _rounded_controls(root, style):
+    """Use real ttk widgets with image-backed rounded surfaces, not Canvas substitutes.
+    Keyboard, focus, enabled/disabled and command semantics remain ttk-native.
+    """
+    from PIL import Image, ImageDraw, ImageTk
+
+    images = []
+    def button_surface(color, focus=False):
+        size = 36
+        img = Image.new('RGBA', (size * 3, size * 3))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((1, 1, size*3-2, size*3-2), radius=30,
+                            fill=color, outline=SOFT_ACCENT if focus else color,
+                            width=5 if focus else 1)
+        out = ImageTk.PhotoImage(img.resize((size, size), Image.Resampling.LANCZOS), master=root)
+        images.append(out)
+        return out
+
+    for name, bg in (
+        ('TButton', CONTROL), ('Main.TButton', ACCENT), ('Row.TButton', SURFACE),
+        ('Preview.TButton', PREVIEW_BUTTON), ('Difficulty.TButton', DIFFICULTY),
+        ('Overlay.TButton', OVERLAY_BUTTON), ('Ready.TButton', OVERLAY_READY),
+        ('Stop.TButton', OVERLAY_STOP),
+    ):
+        elem = 'Miuix.' + name + '.surface'
+        if elem not in style.element_names():
+            normal = button_surface(bg)
+            disabled = button_surface(DISABLED_BACKGROUND)
+            pressed = button_surface(blend(TEXT, bg, 45))
+            active = button_surface(blend(TEXT, bg, 22))
+            focus = button_surface(bg, True)
+            style.element_create(elem, 'image', normal,
+                                 ('disabled', disabled), ('pressed', pressed),
+                                 ('active', active), ('focus', focus),
+                                 border=13, sticky='nsew')
+        style.layout(name, [(elem, {'sticky': 'nsew', 'children': [
+            ('Button.padding', {'sticky': 'nsew', 'children': [('Button.label', {'sticky': 'nsew'})]})
+        ]})])
+        style.configure(name, padding=(13, 9), font=('Segoe UI', 10))
+
+    # Native checkbuttons retain their BooleanVar and accessibility, with animated-style pill indicators.
+    def switch_image(checked, disabled=False):
+        width, height = 44, 25
+        img = Image.new('RGBA', (width*3, height*3))
+        draw = ImageDraw.Draw(img)
+        track = DISABLED_BACKGROUND if disabled else (ACCENT if checked else BORDER)
+        draw.rounded_rectangle((0, 1, width*3-1, height*3-2), radius=height*3//2, fill=track)
+        x = 25 if checked else 4
+        fill = DISABLED_TEXT if disabled else TEXT
+        draw.ellipse((x*3, 4*3, (x+17)*3, 21*3), fill=fill)
+        out = ImageTk.PhotoImage(img.resize((width, height), Image.Resampling.LANCZOS), master=root)
+        images.append(out)
+        return out
+
+    indicator = 'Miuix.Toggle.indicator'
+    if indicator not in style.element_names():
+        off, on = switch_image(False), switch_image(True)
+        off_disabled, on_disabled = switch_image(False, True), switch_image(True, True)
+        style.element_create(indicator, 'image', off,
+                             ('disabled', 'selected', on_disabled), ('disabled', off_disabled),
+                             ('selected', on))
+    for name, bg in (('Switch.TCheckbutton', BACKGROUND), ('Card.Switch.TCheckbutton', SURFACE)):
+        style.layout(name, [('Checkbutton.padding', {'sticky': 'nsew', 'children': [
+            (indicator, {'side': 'right', 'sticky': 'e'}),
+            ('Checkbutton.label', {'side': 'left', 'sticky': 'w'})
+        ]})])
+        style.configure(name, background=bg, foreground=TEXT, padding=(4, 7), font=('Segoe UI', 10))
+        style.map(name, foreground=[('disabled', DISABLED_TEXT), ('!disabled', TEXT)])
+    # Keep PhotoImage objects alive for the lifetime of the root interpreter.
+    root._miuix_control_images = images
+
+
 def _scale_style(root, style):
     from PIL import Image, ImageDraw, ImageTk
 
@@ -187,7 +271,7 @@ def _scale_style(root, style):
     style.configure('Horizontal.TScale', background=BACKGROUND)
     if 'Phigros.Horizontal.Scale.slider' not in style.element_names():
         normal, disabled = circle(ACCENT), circle(DISABLED_INDICATOR)
-        track = ImageTk.PhotoImage(Image.new('RGB', (1, 4), BORDER), master=root)
+        track = ImageTk.PhotoImage(Image.new('RGB', (1, 9), BORDER), master=root)
         root._phigros_scale_images = (normal, disabled, track)
         style.element_create('Phigros.Horizontal.Scale.slider', 'image', normal, ('disabled', disabled))
         style.element_create('Phigros.Horizontal.Scale.track', 'image', track)

@@ -69,8 +69,7 @@ final class MarkerPreferencesView extends LinearLayout {
         seek.setMax(max);
         seek.setProgress(initial);
         seek.setMinimumHeight(ui.dp(40));
-        seek.setProgressTintList(AppUi.SLIDER_TINT);
-        seek.setThumbTintList(AppUi.SLIDER_TINT);
+        ui.styleSeekBar(seek);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) { }
@@ -108,7 +107,7 @@ final class MarkerPreferencesView extends LinearLayout {
 
         Preview(Context context, AppUi ui) {
             super(context);
-            setBackground(AppUi.shape(0xFF102027, AppUi.LINE, ui.dp(10), ui.dp(1)));
+            setBackground(AppUi.shape(AppUi.INPUT, AppUi.LINE, ui.dp(16), 0));
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 

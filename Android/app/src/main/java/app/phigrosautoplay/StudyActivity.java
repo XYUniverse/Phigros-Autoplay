@@ -1,6 +1,6 @@
 package app.phigrosautoplay;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -18,13 +18,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 
 import com.chaquo.python.PyObject;
@@ -46,7 +44,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.IntConsumer;
 
-public final class StudyActivity extends Activity {
+public final class StudyActivity extends ComponentActivity {
     static final String PLAN = "plan";
     private static final String TOUCH_DOTS = "studyTouchDots";
     private static final String CHORD_HINTS = "studyChordHints";
@@ -126,7 +124,7 @@ public final class StudyActivity extends Activity {
                           List<StudyTimeline.Stroke> original, List<StudyTimeline.Stroke> alternate) { }
 
     private EditText comboInput;
-    private Button go, previous, next, compare, play, touchDisplay;
+    private MiuixButton go, previous, next, compare, play, touchDisplay;
     private ImageButton rotate;
     private LinearLayout diagnosticBody, controls, navigation, transport, plots, primaryCard;
     private boolean landscapeRequested;
@@ -191,7 +189,7 @@ public final class StudyActivity extends Activity {
         });
         comboInput.setMinHeight(ui.dp(49));
         comboInput.setPadding(ui.dp(12), 0, ui.dp(12), 0);
-        comboInput.setBackground(AppUi.shape(0xFF102027, AppUi.LINE, ui.dp(12), ui.dp(1)));
+        comboInput.setBackground(AppUi.shape(AppUi.INPUT, AppUi.LINE, ui.dp(16), 0));
         search.addView(comboInput, new LinearLayout.LayoutParams(0, -2, 1));
         go = ui.button("定位", this::jump);
         LinearLayout.LayoutParams goSize = new LinearLayout.LayoutParams(ui.dp(80), -2);
@@ -218,7 +216,7 @@ public final class StudyActivity extends Activity {
         transport.setOrientation(LinearLayout.VERTICAL);
         songTime = ui.text("整曲时间", 14, AppUi.TEXT, true);
         play = ui.button("播放", this::togglePreview);
-        ui.buttonStyle(play, 0xFF25444A, AppUi.ACCENT);
+        ui.buttonStyle(play, AppUi.ACCENT, 0xFFFFFFFF);
         LinearLayout playback = new LinearLayout(this);
         playback.setGravity(Gravity.CENTER_VERTICAL);
         playback.addView(songTime, new LinearLayout.LayoutParams(0, -2, 1));
@@ -254,12 +252,7 @@ public final class StudyActivity extends Activity {
         touchSize.leftMargin = ui.dp(8);
         touchDisplayRow.addView(touchDisplay, touchSize);
         ui.add(transport, touchDisplayRow, 4);
-        Switch chords = new Switch(this);
-        chords.setText("双押提示");
-        chords.setTextSize(14);
-        chords.setTextColor(AppUi.TEXT);
-        chords.setMinHeight(ui.dp(48));
-        chords.setChecked(settings.getBoolean(CHORD_HINTS, true));
+        MiuixSwitch chords = new MiuixSwitch(this, "双押提示", settings.getBoolean(CHORD_HINTS, true));
         ui.add(transport, chords, 0);
         ui.add(controls, transport, 10);
 
@@ -274,7 +267,7 @@ public final class StudyActivity extends Activity {
         int iconPadding = ui.dp(11);
         rotate.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
         rotate.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
-                AppUi.shape(0xFF22353D, AppUi.LINE, ui.dp(12), ui.dp(1)), null));
+                AppUi.shape(AppUi.CONTROL, AppUi.LINE, ui.dp(16), 0), null));
         rotate.setOnClickListener(view -> setPreviewOrientation(!landscapeRequested));
         updateRotationLabel();
         primaryCard = addPlot(ui, plots, currentLabel, currentPlot, currentSummary, rotate);
@@ -336,8 +329,7 @@ public final class StudyActivity extends Activity {
 
     private SeekBar scrubber(IntConsumer seek, boolean pauseForSeek) {
         SeekBar bar = new SeekBar(this);
-        bar.setProgressTintList(AppUi.SLIDER_TINT);
-        bar.setThumbTintList(AppUi.SLIDER_TINT);
+        new AppUi(this).styleSeekBar(bar);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onStartTrackingTouch(SeekBar bar) {
                 if (pauseForSeek) pausePreview();

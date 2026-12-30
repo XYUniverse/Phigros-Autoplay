@@ -37,7 +37,7 @@ class App:
         appearance.apply_theme(root)
         appearance.style_window(root)
         root.title(f'Phigros Autoplay · Windows V{VERSION}')
-        root.minsize(460, 330)
+        root.minsize(520, 415)
         self.icon = PhotoImage(master=root, file=ROOT / 'app_icon.png')
         self.credits_icon = self.icon.subsample(max(1, self.icon.width() // 78))
         root.iconphoto(True, self.credits_icon)
@@ -68,46 +68,50 @@ class App:
 
         body = ttk.Frame(root, padding=20)
         body.pack(fill='both', expand=True)
-        ttk.Label(body, text='Phigros Autoplay', font=('Segoe UI', 19, 'bold')).pack(anchor='w')
-        form = ttk.LabelFrame(body, text='谱面规划', padding=12)
-        form.pack(fill='x', pady=(12, 10))
-        choices = ttk.Frame(form, style='Card.TFrame')
-        choices.pack(fill='x', pady=(0, 8))
+        header = ttk.Frame(body)
+        header.pack(fill='x')
+        ttk.Label(header, text='Phigros Autoplay', style='Title.TLabel').pack(side='left')
+        self.settings_button = ttk.Button(header, text='设置', command=self._settings)
+        self.settings_button.pack(side='right')
+        ttk.Label(body, text='谱面规划', style='Section.TLabel').pack(anchor='w', pady=(19, 5))
+        form = ttk.Frame(body, padding=14, style='Card.TFrame')
+        form.pack(fill='x', pady=(0, 14))
+        sources = ttk.Frame(form, style='Card.TFrame')
+        sources.pack(fill='x')
         self.planning_controls = []
+        for label, command in (
+            ('在线选择谱面', self._choose_online), ('选择本地谱面', self._choose),
+            ('打开已规划谱面', lambda: self._manage_plans(self.root, select_plan=True)),
+        ):
+            button = ttk.Button(sources, text=label, command=command, style='Row.TButton')
+            button.pack(fill='x', pady=2)
+            self.planning_controls.append(button)
+        self.selection = ttk.Label(form, text='尚未选择谱面', wraplength=450, style='Card.Accent.TLabel')
+        self.selection.pack(fill='x', pady=(8, 8))
+        ttk.Separator(form).pack(fill='x', pady=(0, 9))
+        ttk.Label(form, text='规划算法', style='Card.Muted.TLabel').pack(anchor='w', pady=(0, 4))
+        choices = ttk.Frame(form, style='Card.TFrame')
+        choices.pack(fill='x', pady=(0, 6))
         for algorithm, (label, _) in PLANNERS.items():
             item = ttk.Radiobutton(choices, text=label, value=algorithm, variable=self.algorithm,
                                    command=self._invalidate, style='Card.TRadiobutton')
             item.pack(side='left', padx=(0, 14))
             self.planning_controls.append(item)
-
-        sources = ttk.Frame(form, style='Card.TFrame')
-        sources.pack(fill='x')
-        for label, command in (
-            ('选择本地谱面', self._choose), ('在线选择谱面', self._choose_online),
-            ('打开已规划谱面', lambda: self._manage_plans(self.root, select_plan=True)),
-        ):
-            button = ttk.Button(sources, text=label, command=command)
-            button.pack(side='left', padx=(0, 6))
-            self.planning_controls.append(button)
-        self.selection = ttk.Label(form, text='尚未选择谱面', wraplength=390, style='Card.Accent.TLabel')
-        self.selection.pack(anchor='w', pady=(6, 4))
         mirror = ttk.Checkbutton(form, text='镜像模式', variable=self.mirror, command=self._invalidate,
-                                 style='Card.TCheckbutton')
-        mirror.pack(anchor='w', pady=(2, 8))
+                                 style='Card.Switch.TCheckbutton')
+        mirror.pack(fill='x', pady=(0, 8))
         self.planning_controls.append(mirror)
-        self.plan_button = ttk.Button(form, text='规划谱面', command=self._prepare)
-        self.plan_button.pack(anchor='w')
+        self.plan_button = ttk.Button(form, text='规划谱面', command=self._prepare, style='Main.TButton')
+        self.plan_button.pack(fill='x')
 
         commands = ttk.Frame(body)
         commands.pack(fill='x')
         self.start_button = ttk.Button(commands, text='开始', command=self._start_chart, style='Main.TButton')
-        self.start_button.pack(side='left')
+        self.start_button.pack(side='left', fill='x', expand=True)
         self.study_button = ttk.Button(commands, text='查看规划诊断', command=self._study)
-        self.study_button.pack(side='left', padx=(8, 0))
-        self.settings_button = ttk.Button(commands, text='设置', command=self._settings)
-        self.settings_button.pack(side='right')
+        self.study_button.pack(side='left', padx=(8, 0), fill='x', expand=True)
         self.status = ttk.Label(body, text='选择谱面后，确认镜像选项，再点击「规划谱面」。',
-                                wraplength=410, justify='left', style='Muted.TLabel')
+                                wraplength=450, justify='left', style='Muted.TLabel')
         self.status.pack(fill='x', pady=(10, 0))
         root.protocol('WM_DELETE_WINDOW', self._close)
         root.bind_all('<space>', self._space_key)
@@ -457,12 +461,13 @@ class App:
         win = self._dialog('设置', align_to_parent=True)
         body = ttk.Frame(win, padding=16)
         body.pack(fill='both', expand=True)
+        ttk.Label(body, text='显示与触点', style='Section.TLabel').pack(anchor='w', pady=(0, 5))
         ttk.Checkbutton(body, text='显示谱面名称', variable=self.show_name,
-                        command=self._save_settings).pack(anchor='w', pady=4)
+                        command=self._save_settings, style='Switch.TCheckbutton').pack(fill='x', pady=4)
         markers = ttk.LabelFrame(body, text='触点显示', padding=8)
         markers.pack(fill='x', pady=4)
         ttk.Checkbutton(markers, text='显示触点', variable=self.show_markers,
-                        command=lambda: marker_changed(), style='Card.TCheckbutton').grid(row=0, column=0, columnspan=2, sticky='w')
+                        command=lambda: marker_changed(), style='Card.Switch.TCheckbutton').grid(row=0, column=0, columnspan=2, sticky='w')
         preview = Canvas(markers, width=85, height=55, background=appearance.MARKER_PREVIEW, autostyle=False, highlightthickness=0)
         preview.grid(row=0, column=3, rowspan=3, padx=(8, 0))
         marker_controls = []
@@ -497,7 +502,8 @@ class App:
         reset.grid(row=1, column=2, rowspan=2, padx=(6, 0))
         marker_controls.append(reset)
         marker_changed(save=False)
-        ttk.Label(body, text='初始击打者').pack(anchor='w', pady=(10, 0))
+        ttk.Label(body, text='播放', style='Section.TLabel').pack(anchor='w', pady=(12, 4))
+        ttk.Label(body, text='初始击打者').pack(anchor='w')
         first = ttk.Frame(body)
         first.pack(fill='x', pady=(4, 8))
         for label, manual in (('程序', False), ('手', True)):
@@ -525,10 +531,11 @@ class App:
             self._save_settings()
             win.destroy()
 
-        ttk.Button(body, text='管理规划', command=lambda: self._manage_plans(win)).pack(fill='x', pady=(10, 4))
-        ttk.Button(body, text='打开触控自检', command=lambda: self._open_test(win)).pack(fill='x', pady=4)
-        ttk.Button(body, text='制作名单', command=lambda: self._credits(win)).pack(fill='x', pady=4)
-        ttk.Button(body, text='完成', command=close).pack(anchor='e', pady=(10, 0))
+        ttk.Label(body, text='工具', style='Section.TLabel').pack(anchor='w', pady=(14, 4))
+        ttk.Button(body, text='管理规划', command=lambda: self._manage_plans(win), style='Row.TButton').pack(fill='x', pady=2)
+        ttk.Button(body, text='打开触控自检', command=lambda: self._open_test(win), style='Row.TButton').pack(fill='x', pady=4)
+        ttk.Button(body, text='制作名单', command=lambda: self._credits(win), style='Row.TButton').pack(fill='x', pady=4)
+        ttk.Button(body, text='完成', command=close, style='Main.TButton').pack(anchor='e', pady=(10, 0))
         win.protocol('WM_DELETE_WINDOW', close)
 
     def _dialog(self, title, parent=None, *, align_to_parent=False):
